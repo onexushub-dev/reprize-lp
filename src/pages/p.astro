@@ -45,8 +45,7 @@ const copy = t('partner.copy');
         </span>
       </div>
       <a id="partner-open" href="/" class="text-muted hover:text-amber mt-6 font-semibold underline">{t('partner.openApp')}</a>
-      <p id="partner-steps-ios" class={`${body} text-sm`} hidden>{t('partner.stepsIos')}</p>
-      <p id="partner-steps-android" class={`${body} text-sm`} hidden>{t('partner.stepsAndroid')}</p>
+      <p id="partner-steps" class={`${body} text-sm`} hidden>{t('partner.steps')}</p>
     </div>
   </section>
 
@@ -84,11 +83,11 @@ const copy = t('partner.copy');
         androidLink.href = playStoreUrl + (playStoreUrl.indexOf('?') === -1 ? '?' : '&') + 'referrer=' + encodeURIComponent('partner=' + code);
       }
       document.getElementById('partner-open').href = 'reprize://p/' + code;
-      // Phones see their own store and the short note; computers see both stores.
+      // Phones see their own store; computers see both.
       if (ios) document.getElementById('partner-android').hidden = true;
       if (android) document.getElementById('partner-ios').hidden = true;
-      if (ios) document.getElementById('partner-steps-ios').hidden = false;
-      if (android) document.getElementById('partner-steps-android').hidden = false;
+      // Until the app opens the offer by itself, every visitor learns where to type the code.
+      document.getElementById('partner-steps').hidden = false;
       var button = document.getElementById('partner-copy');
       button.addEventListener('click', function () {
         var done = function () {
