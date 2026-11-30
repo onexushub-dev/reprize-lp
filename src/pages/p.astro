@@ -3,16 +3,16 @@ import '../styles/home.css';
 import BaseLayout from '../layouts/base-layout.astro';
 import BrandLogo from '../components/brand-logo.astro';
 import StoreButton from '../components/store-button.astro';
+import { APP_STORE_URL, PLAY_STORE_URL } from '../data/stores';
 import { useTranslations } from '../i18n/ui';
 
 // The address a partner shares is /p/CODE; the host rewrites it to this page (vercel.json) and the code is read from the
 // address in the browser, so one static page serves every partner and a new partner needs no deploy.
 const t = useTranslations('pt-BR');
 
-// The iPhone link cannot depend on the environment (same fallback as /baixar): the listing by id opens in the visitor's country.
-const appStoreUrl = import.meta.env.PUBLIC_APP_STORE_URL || 'https://apps.apple.com/app/id6833159162';
-// Empty until the Android app is published: Android then shows the "coming soon" button.
-const playStoreUrl = import.meta.env.PUBLIC_PLAY_STORE_URL || '';
+// The same store links as the rest of the site, so both buttons work without any environment variable.
+const appStoreUrl = APP_STORE_URL;
+const playStoreUrl = PLAY_STORE_URL;
 // The provider token of App Store Connect's campaign links; with it the iPhone installs of each partner show in App Analytics.
 const appStoreProviderToken = import.meta.env.PUBLIC_APP_STORE_PROVIDER_TOKEN || '';
 
