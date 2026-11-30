@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: How Reprize handles personal data. Your recordings stay on your phone; only the ones you choose to share go to the cloud, for 24 hours.
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # Privacy Policy
@@ -64,6 +64,7 @@ This data is used to confirm your purchase, unlock paid features, prevent fraud 
 To understand how the app is used and improve it, Reprize measures usage **anonymously**:
 
 - **What we measure:** events such as opening the app, the steps of the first-run introduction, the start and end of a recording, which trigger saved a play, which editing tools were used, exports and shares, connections to other devices and the purchase screens. Values are categories or ranges (for example, a duration range), never the content.
+- **Failure records:** when something fails, we send an anonymous failure record (the type of error and where in the code it happened, device model and app version), with no error messages, text, file names, videos or photos.
 - **What we never send:** videos, audio, photos, file or device names, typed text or error messages.
 - **Without identifying you:** we use a random code generated on your phone at install. We do not link that code to a name, email, account, advertising identifier or IP address, and we do not build profiles of people.
 - **Who processes it:** **PostHog Inc.** (USA), which receives these events on our behalf. Its policy is at [posthog.com/privacy](https://posthog.com/privacy).

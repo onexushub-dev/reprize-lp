@@ -1,7 +1,7 @@
 ---
 title: Política de Privacidade
 description: Como o Reprize trata dados pessoais. Suas gravações ficam no seu celular; só vão para a nuvem, por 24 horas, as que você escolhe compartilhar.
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # Política de Privacidade
@@ -64,6 +64,7 @@ Esses dados são usados para confirmar sua compra, liberar as funções pagas, e
 Para entender como o app é usado e melhorá-lo, o Reprize mede o uso de forma **anônima**:
 
 - **O que medimos:** eventos como abrir o app, as etapas da apresentação inicial, o início e o fim de uma gravação, qual gatilho salvou um lance, quais ferramentas de edição foram usadas, exportações e compartilhamentos, conexões com outros aparelhos e as telas de compra. Os valores são categorias ou faixas (por exemplo, uma faixa de duração), nunca o conteúdo.
+- **Registros de falha:** quando algo falha, enviamos um registro anônimo da falha (tipo do erro e ponto do código em que ocorreu, modelo do aparelho e versão do app), sem mensagens de erro, textos, nomes de arquivos, vídeos ou fotos.
 - **O que nunca enviamos:** vídeos, áudio, fotos, nomes de arquivos ou de aparelhos, textos digitados nem mensagens de erro.
 - **Sem identificar você:** usamos um código aleatório gerado no seu celular na instalação. Não ligamos esse código a nome, e-mail, conta, identificador de publicidade ou endereço IP, e não criamos perfis de pessoas.
 - **Quem processa:** a **PostHog Inc.** (EUA), que recebe esses eventos em nosso nome. A política dela está em [posthog.com/privacy](https://posthog.com/privacy).
