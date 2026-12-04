@@ -1,0 +1,407 @@
+---
+import BaseLayout from '../layouts/base-layout.astro';
+import { mediaUrl, pricesOf, type LoadResult } from '../data/events';
+import { money } from '../data/pricing';
+
+// A championship's gallery (Reprize Studio, web side), reprizeapp.com/events/<slug>: the games the team published from
+// the Mac, each clip with its watermarked preview, a search by athlete, and a cart with the championship's prices and
+// discounts. Plan: "Reprize Studio: galeria e venda de clipes" (Claude Doc). Portuguese only for now (the championships
+// are in Brazil).
+
+interface Props {
+  slug: string;
+  /** Loaded by the page, which sets the status and the headers. */
+  result: LoadResult;
+}
+
+const { slug, result } = Astro.props;
+const gallery = result.state === 'ok' ? result.gallery : null;
+const event = gallery?.event;
+
+const day = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const when = event?.starts_on
+  ? event.ends_on && event.ends_on !== event.starts_on
+    ? `${day(event.starts_on)} a ${day(event.ends_on)}`
+    : day(event.starts_on)
+  : null;
+const place = [when, event?.venue, event?.city].filter(Boolean).join(' · ');
+const salesEnd = event?.sales_end_at
+  ? new Date(event.sales_end_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })
+  : null;
+const priced = gallery ? pricesOf(gallery) : null;
+const clipCount = gallery ? gallery.games.reduce((n, g) => n + g.clips.length, 0) : 0;
+const priceLine = priced
+  ? [
+      priced.prices.clipCents ? `Clipe ${money(priced.prices.clipCents)}` : null,
+      priced.prices.gameCents ? `jogo inteiro ${money(priced.prices.gameCents)}` : null,
+      ...priced.prices.tiers.map((t) => `${t.min}+ clipes ${t.pct}% off`),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  : '';
+const seconds = (ms: number | null) => (ms ? `${Math.round(ms / 1000)} s` : '');
+const cover = mediaUrl(event?.cover_key) ?? mediaUrl(gallery?.games[0]?.clips[0]?.cover_key) ?? undefined;
+
+const title = event ? `${event.name} · Clipes | Reprize` : 'Campeonato não encontrado | Reprize';
+const description = event
+  ? `${clipCount} clipes de ${event.name}${place ? ` (${place})` : ''}. Ache os seus pelo nome e baixe em alta qualidade.`
+  : 'Clipes de campeonatos gravados com o Reprize.';
+
+const data = gallery && priced ? { eventId: gallery.event.id, selling: gallery.selling, ...priced } : null;
+const eyebrow = 'text-amber text-xs font-bold tracking-[0.24em] uppercase sm:text-sm';
+---
+
+<BaseLayout locale="pt-BR" title={title} description={description} slug={`events/${slug}`} oneLocale noindex={!event?.indexable} ogImage={cover}>
+  {
+    !gallery || !event ? (
+      <section class="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
+        <p class={eyebrow}>Reprize Studio</p>
+        <h1 class="mt-3 text-4xl font-extrabold sm:text-5xl">
+          {result.state === 'error' ? 'Não deu para abrir agora' : 'Campeonato não encontrado'}
+        </h1>
+        <p class="text-paper/80 mt-4 text-base leading-7">
+          {result.state === 'error'
+            ? 'Tente de novo em alguns minutos.'
+            : 'Confira o link com a organização do campeonato. A página só abre depois que os clipes são publicados.'}
+        </p>
+      </section>
+    ) : (
+      <>
+        <section class="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-12">
+          <p class={eyebrow}>Clipes do campeonato</p>
+          <h1 class="mt-2 text-4xl font-extrabold sm:text-6xl">{event.name}</h1>
+          {place && <p class="text-paper/80 mt-2 text-base font-semibold sm:text-lg">{place}</p>}
+          {gallery.selling ? (
+            <p class="text-muted mt-3 text-sm sm:text-base">
+              {priceLine}
+              {salesEnd && <span class="text-amber font-bold"> · à venda até {salesEnd}</span>}
+            </p>
+          ) : (
+            <p class="text-amber mt-3 text-sm font-bold sm:text-base">As vendas deste campeonato terminaram.</p>
+          )}
+        </section>
+
+        <div class="bg-ink/90 border-line sticky top-[49px] z-30 mt-6 border-y backdrop-blur-md sm:top-[69px]">
+          <div class="mx-auto max-w-6xl px-4 py-3 sm:px-6">
+            <label class="sr-only" for="gallery-search">Buscar pelo nome</label>
+            <input
+              id="gallery-search"
+              type="search"
+              autocomplete="off"
+              enterkeyhint="search"
+              placeholder="Seu nome, o time ou o @ do Instagram"
+              class="border-line bg-surface placeholder:text-muted focus:border-amber w-full rounded-2xl border px-4 py-3 text-base outline-none"
+              data-search
+            />
+            <p class="text-muted mt-2 min-h-5 text-sm" data-search-note aria-live="polite">
+              {clipCount === 1 ? '1 clipe' : `${clipCount} clipes`} em {gallery.games.length === 1 ? '1 jogo' : `${gallery.games.length} jogos`}
+            </p>
+          </div>
+        </div>
+
+        <section class="mx-auto max-w-6xl px-4 pt-6 pb-40 sm:px-6">
+          {gallery.games.length === 0 ? (
+            <p class="border-line bg-surface text-paper/80 rounded-3xl border px-6 py-16 text-center">
+              Os clipes aparecem aqui ao longo do campeonato. Volte daqui a pouco.
+            </p>
+          ) : (
+            gallery.games.map((game) => (
+              <article class="mb-12" data-game={game.id}>
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                  <div class="min-w-0">
+                    <h2 class="text-2xl font-extrabold sm:text-3xl">{game.name}</h2>
+                    <p class="text-muted mt-1 text-sm">
+                      {[game.teams.join(' x '), game.round, game.court, game.clips.length === 1 ? '1 clipe' : `${game.clips.length} clipes`]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  {gallery.selling && (game.price_game_cents ?? event.price_game_cents) ? (
+                    <button
+                      type="button"
+                      class="border-line hover:border-amber rounded-full border px-4 py-2 text-sm font-bold transition-colors aria-pressed:border-amber aria-pressed:text-amber"
+                      aria-pressed="false"
+                      data-whole={game.id}
+                    >
+                      Jogo inteiro · {money((game.price_game_cents ?? event.price_game_cents) as number)}
+                    </button>
+                  ) : null}
+                </div>
+                <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+                  {game.clips.map((clip) => (
+                    <li class="group border-line bg-surface overflow-hidden rounded-2xl border transition-colors" data-clip={clip.id} data-game-of={game.id}>
+                      <div class:list={['relative bg-black', clip.format === 'horizontal' ? 'aspect-video' : 'aspect-[9/16]']}>
+                        {mediaUrl(clip.preview_key) ? (
+                          <video
+                            class="absolute inset-0 h-full w-full cursor-pointer object-cover"
+                            src={mediaUrl(clip.preview_key)}
+                            poster={mediaUrl(clip.cover_key) ?? undefined}
+                            preload="none"
+                            muted
+                            loop
+                            playsinline
+                            aria-label={`Prévia: ${clip.name || `Clipe ${clip.position}`}`}
+                            data-preview
+                          />
+                        ) : (
+                          <span class="text-muted absolute inset-0 flex items-center justify-center text-sm">Sem prévia</span>
+                        )}
+                        <span
+                          class="pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity"
+                          data-play-icon
+                          aria-hidden="true"
+                        >
+                          <span class="flex h-12 w-12 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm">
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="white"><path d="M8 5v14l11-7z" /></svg>
+                          </span>
+                        </span>
+                        {clip.duration_ms ? (
+                          <span class="absolute top-2 left-2 rounded-md bg-black/60 px-1.5 py-0.5 text-xs font-bold text-white">
+                            {seconds(clip.duration_ms)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div class="flex items-start gap-2 p-3">
+                        <div class="min-w-0 flex-1">
+                          <p class="truncate text-sm font-bold">{clip.name || `Clipe ${clip.position}`}</p>
+                          {clip.athletes.length > 0 && <p class="text-muted mt-0.5 line-clamp-2 text-xs">{clip.athletes.join(', ')}</p>}
+                        </div>
+                        {gallery.selling && (
+                          <button
+                            type="button"
+                            class="border-line hover:border-amber aria-pressed:bg-amber aria-pressed:border-amber aria-pressed:text-ink flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors"
+                            aria-pressed="false"
+                            aria-label={`Escolher ${clip.name || `Clipe ${clip.position}`}`}
+                            data-pick={clip.id}
+                          >
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M12 5v14M5 12h14" data-plus />
+                              <path d="M5 12.5l4.5 4.5L19 7.5" data-check hidden />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))
+          )}
+          <p class="text-muted hidden py-16 text-center" data-nothing>
+            Nada encontrado. Tente só o primeiro nome, o sobrenome ou o @ do Instagram.
+          </p>
+        </section>
+
+        {gallery.selling && (
+          <div class="fixed inset-x-0 bottom-0 z-40 translate-y-full p-3 transition-transform sm:p-4" data-cart aria-live="polite">
+            <div class="border-line bg-surface mx-auto flex max-w-3xl items-center gap-3 rounded-3xl border p-3 pl-5 shadow-2xl shadow-black/60">
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-bold sm:text-base">
+                  <span data-cart-count></span><span class="text-amber" data-cart-off></span>
+                </p>
+                <p class="truncate text-sm">
+                  <span class="text-lg font-extrabold" data-cart-total></span>
+                  <s class="text-muted ml-1" data-cart-full></s>
+                </p>
+              </div>
+              <button
+                type="button"
+                class="text-muted hover:text-paper hover:border-paper border-line flex h-10 w-10 shrink-0 items-center justify-center rounded-full border"
+                aria-label="Limpar a escolha"
+                title="Limpar a escolha"
+                data-cart-clear
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+              <button
+                type="button"
+                class="bg-amber text-ink inline-flex min-h-[52px] shrink-0 items-center justify-center rounded-2xl px-5 text-base font-extrabold sm:px-7 transition-transform hover:-translate-y-0.5 disabled:opacity-60"
+                data-cart-buy
+              >
+                Comprar
+              </button>
+            </div>
+            <p class="text-muted mx-auto mt-2 hidden max-w-3xl text-center text-sm" data-cart-message></p>
+          </div>
+        )}
+        <script type="application/json" id="gallery-data" set:html={JSON.stringify(data)} />
+      </>
+    )
+  }
+</BaseLayout>
+
+<script>
+  import { money, quote, type Prices, type PricedGame } from '../data/pricing';
+
+  type Data = { eventId: string; selling: boolean; prices: Prices; games: PricedGame[] };
+  const raw = document.getElementById('gallery-data')?.textContent;
+  const data: Data | null = raw ? JSON.parse(raw) : null;
+
+  if (data) {
+    const storeKey = `reprize-cart-${data.eventId}`;
+    const picked = new Set<string>();
+    try {
+      for (const id of JSON.parse(sessionStorage.getItem(storeKey) ?? '[]')) picked.add(id);
+    } catch {}
+    const known = new Set(data.games.flatMap((g) => g.clips));
+    for (const id of [...picked]) if (!known.has(id)) picked.delete(id);
+
+    const cart = document.querySelector<HTMLElement>('[data-cart]');
+    const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+
+    function render() {
+      document.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => {
+        const on = picked.has(b.dataset.pick!);
+        b.setAttribute('aria-pressed', String(on));
+        b.querySelector('[data-plus]')?.toggleAttribute('hidden', on);
+        b.querySelector('[data-check]')?.toggleAttribute('hidden', !on);
+        b.closest('[data-clip]')?.classList.toggle('border-amber', on);
+      });
+      for (const g of data!.games) {
+        const whole = document.querySelector<HTMLButtonElement>(`[data-whole="${g.id}"]`);
+        whole?.setAttribute('aria-pressed', String(g.clips.every((c) => picked.has(c))));
+      }
+      if (!cart) return;
+      cart.classList.toggle('translate-y-full', picked.size === 0);
+      const q = quote(picked, data!.games, data!.prices);
+      const parts = [
+        q.wholeGames.length ? plural(q.wholeGames.length, 'jogo inteiro', 'jogos inteiros') : null,
+        q.looseClips.length ? plural(q.looseClips.length, 'clipe', 'clipes') : null,
+      ].filter(Boolean);
+      cart.querySelector('[data-cart-count]')!.textContent = parts.join(' + ');
+      cart.querySelector('[data-cart-total]')!.textContent = money(q.totalCents);
+      const saved = q.fullCents > q.totalCents;
+      cart.querySelector('[data-cart-full]')!.textContent = saved ? money(q.fullCents) : '';
+      cart.querySelector('[data-cart-off]')!.textContent = q.tier ? ` · ${q.tier.pct}% off` : '';
+      try {
+        sessionStorage.setItem(storeKey, JSON.stringify([...picked]));
+      } catch {}
+    }
+
+    document.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      const pick = target.closest<HTMLButtonElement>('[data-pick]');
+      if (pick) {
+        const id = pick.dataset.pick!;
+        if (picked.has(id)) picked.delete(id);
+        else picked.add(id);
+        render();
+        return;
+      }
+      const whole = target.closest<HTMLButtonElement>('[data-whole]');
+      if (whole) {
+        const game = data!.games.find((g) => g.id === whole.dataset.whole);
+        if (!game) return;
+        const all = game.clips.every((c) => picked.has(c));
+        for (const c of game.clips) if (all) picked.delete(c);
+        else picked.add(c);
+        render();
+        return;
+      }
+      if (target.closest('[data-cart-clear]')) {
+        picked.clear();
+        render();
+        return;
+      }
+      const video = target.closest<HTMLVideoElement>('[data-preview]');
+      if (video) {
+        // One preview plays at a time.
+        document.querySelectorAll<HTMLVideoElement>('[data-preview]').forEach((v) => {
+          if (v !== video && !v.paused) v.pause();
+        });
+        if (video.paused) void video.play();
+        else video.pause();
+      }
+    });
+    document.querySelectorAll<HTMLVideoElement>('[data-preview]').forEach((v) => {
+      const icon = v.parentElement?.querySelector<HTMLElement>('[data-play-icon]');
+      v.addEventListener('play', () => icon?.classList.add('opacity-0'));
+      v.addEventListener('pause', () => icon?.classList.remove('opacity-0'));
+    });
+
+    // Buying: the checkout (Stripe) works the price out again on the server and sends the athlete to pay.
+    const buy = document.querySelector<HTMLButtonElement>('[data-cart-buy]');
+    const message = document.querySelector<HTMLElement>('[data-cart-message]');
+    buy?.addEventListener('click', async () => {
+      buy.disabled = true;
+      message?.classList.add('hidden');
+      try {
+        const response = await fetch('/api/events/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: data.eventId, clips: [...picked] }),
+        });
+        const answer = response.ok ? await response.json() : null;
+        if (answer?.url) {
+          location.href = answer.url;
+          return;
+        }
+        if (message) {
+          message.textContent =
+            response.status === 404 ? 'A compra abre em breve. Seus clipes escolhidos ficam guardados nesta página.' : 'Não deu para abrir o pagamento. Tente de novo.';
+          message.classList.remove('hidden');
+        }
+      } catch {
+        if (message) {
+          message.textContent = 'Sem conexão. Tente de novo.';
+          message.classList.remove('hidden');
+        }
+      }
+      buy.disabled = false;
+    });
+
+    // Search: the database scores names (accents and typos forgiven), teams, @ and clip names.
+    const input = document.querySelector<HTMLInputElement>('[data-search]');
+    const note = document.querySelector<HTMLElement>('[data-search-note]');
+    const nothing = document.querySelector<HTMLElement>('[data-nothing]');
+    const initialNote = note?.textContent ?? '';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let asked = 0;
+
+    function show(hits: Set<string> | null) {
+      let visible = 0;
+      document.querySelectorAll<HTMLElement>('[data-clip]').forEach((li) => {
+        const on = !hits || hits.has(li.dataset.clip!);
+        li.hidden = !on;
+        if (on) visible++;
+      });
+      document.querySelectorAll<HTMLElement>('[data-game]').forEach((article) => {
+        article.hidden = !article.querySelector('[data-clip]:not([hidden])');
+      });
+      nothing?.classList.toggle('hidden', !hits || visible > 0);
+      return visible;
+    }
+
+    async function search(text: string) {
+      const ask = ++asked;
+      if (text.length < 2) {
+        show(null);
+        if (note) note.textContent = initialNote;
+        return;
+      }
+      if (note) note.textContent = 'Buscando…';
+      try {
+        const response = await fetch(`/api/events/search?event=${data!.eventId}&q=${encodeURIComponent(text)}`);
+        const answer = await response.json();
+        if (ask !== asked) return;
+        const hits: { clip_id: string; athletes: string[] }[] = answer.hits ?? [];
+        const count = show(new Set(hits.map((h) => h.clip_id)));
+        const names = [...new Set(hits.flatMap((h) => h.athletes))].slice(0, 3);
+        if (note) {
+          note.textContent = count
+            ? `${count === 1 ? '1 clipe' : `${count} clipes`}${names.length ? ` com ${names.join(', ')}` : ''}`
+            : '';
+        }
+      } catch {
+        if (ask === asked && note) note.textContent = 'A busca falhou. Tente de novo.';
+      }
+    }
+
+    input?.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => search(input.value.trim()), 250);
+    });
+    render();
+  }
+</script>
