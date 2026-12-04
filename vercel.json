@@ -1,8 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/p/:code", "destination": "/p" },
-    { "source": "/p/:code/", "destination": "/p" }
+    {
+      "source": "/p/:code",
+      "destination": "/p"
+    },
+    {
+      "source": "/p/:code/",
+      "destination": "/p"
+    }
   ],
   "headers": [
     {
@@ -33,6 +39,11 @@
     {
       "source": "/en/baixar",
       "destination": "/en/download",
+      "permanent": true
+    },
+    {
+      "source": "/events/:slug",
+      "destination": "/eventos/:slug",
       "permanent": true
     }
   ]

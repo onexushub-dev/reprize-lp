@@ -1,0 +1,354 @@
+---
+import BaseLayout from '../../layouts/base-layout.astro';
+import { EVENT_PAGE, eventFilters, listEvents, mediaUrl, sportLabel, type GalleryEvent } from '../../data/events';
+import { eventCardHtml } from '../../scripts/event-card';
+
+// The events home, reprizeapp.com/eventos: a search over a coloured band, then the filters (date, state, sport, always
+// on show) and one grid of the events, on now first, then the coming ones, then the past ones (newest first). The
+// server draws the first page; the next ones come from /api/events/list as the visitor scrolls, and so does a new list
+// when a filter changes. Rendered on each visit, cached briefly at the edge. Portuguese only.
+export const prerender = false;
+
+const filters = eventFilters(Astro.url.searchParams);
+const page = await listEvents(filters, 0, EVENT_PAGE);
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+if (page === null) Astro.response.status = 503;
+const items = (page?.items ?? []).map((e) => ({ ...e, cover: mediaUrl(e.cover_key) }));
+const total = page?.total ?? 0;
+const nothingAtAll = page !== null && total === 0 && !filters.q && !filters.sport && !filters.uf && !filters.when;
+
+const query = filters.q;
+const sports = Object.keys(sportLabel) as GalleryEvent['sport'][];
+const dates = [
+  ['', 'Qualquer data'],
+  ['proximos', 'Próximos'],
+  ['7', 'Últimos 7 dias'],
+  ['30', 'Últimos 30 dias'],
+  ['antigos', 'Mais antigos'],
+] as const;
+const ufName: Record<string, string> = {
+  AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal',
+  ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais',
+  PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte',
+  RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
+};
+// Every state, by name: the list does not depend on which events say their state yet.
+const ufs = Object.keys(ufName).sort((a, b) => ufName[a].localeCompare(ufName[b], 'pt-BR'));
+const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR')} eventos`);
+---
+
+<BaseLayout
+  locale="pt-BR"
+  title="Eventos | Reprize"
+  description="Clipes de eventos gravados com o Reprize. Ache o evento, procure seu nome e leve seus lances em alta qualidade e no Modo Foco: Bola."
+  slug="eventos"
+  oneLocale
+>
+  <section class="bg-amber relative px-4 pt-14 pb-24 text-center sm:px-6 sm:pt-20 sm:pb-28">
+    <p class="text-xs font-extrabold tracking-[0.2em] text-[#0a0a0a]/70 uppercase sm:text-sm">Clipes de eventos gravados com o Reprize</p>
+    <h1 class="mx-auto mt-3 max-w-4xl text-5xl leading-[0.95] font-extrabold text-[#0a0a0a] sm:text-7xl">Encontre seus clipes</h1>
+  </section>
+
+  <div class="bg-ink relative -mt-10 rounded-t-[2rem] sm:-mt-12 sm:rounded-t-[3rem]">
+    <form
+      class="border-line bg-surface relative mx-4 flex max-w-3xl -translate-y-1/2 sm:mx-auto items-center gap-2 rounded-full border p-2 pl-5 shadow-[0_12px_40px_rgba(0,0,0,0.35)] focus-within:border-[#ffb000]"
+      role="search"
+      action="/eventos"
+      data-events-form
+    >
+      <label for="events-q" class="sr-only">Buscar evento</label>
+      <svg viewBox="0 0 24 24" class="text-muted size-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input
+        id="events-q"
+        name="q"
+        type="search"
+        value={query}
+        autocomplete="off"
+        enterkeyhint="search"
+        placeholder="Evento, cidade, esporte ou seu nome"
+        class="placeholder:text-muted min-w-0 flex-1 bg-transparent py-3 text-base outline-none"
+        data-events-q
+      />
+      <button class="bg-amber text-ink flex-none rounded-full px-5 py-3 font-extrabold sm:px-7">Buscar</button>
+    </form>
+  </div>
+
+  <div class="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+    <section class="mb-10 hidden" data-athletes aria-live="polite">
+      <div class="flex items-center gap-3">
+        <h2 class="text-3xl font-extrabold sm:text-4xl">Atletas</h2>
+        <span class="spinner text-amber hidden size-5" data-athletes-busy aria-hidden="true"></span>
+      </div>
+      <p class="text-muted mt-1 text-sm">Toque para ver os clipes da pessoa no evento.</p>
+      <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-athletes-list></ul>
+    </section>
+
+    {page === null && (
+      <p class="border-line bg-surface rounded-3xl border px-6 py-12 text-center">Não deu para carregar os eventos agora. Tente de novo em alguns minutos.</p>
+    )}
+
+    {nothingAtAll ? (
+      <p class="border-line bg-surface rounded-3xl border px-6 py-12 text-center">Os primeiros eventos aparecem aqui em breve.</p>
+    ) : page !== null && (
+      <section data-section data-total={total}>
+        <h2 class="text-3xl font-extrabold sm:text-4xl" data-title>
+          {query ? <>Resultados para <span class="text-amber">{query}</span></> : 'Eventos'}
+        </h2>
+        <div class="mt-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <p class="text-muted flex items-center gap-2 text-sm">
+            <span data-count>{count(total)}</span>
+            <span class="spinner text-amber hidden size-4" data-list-busy aria-hidden="true"></span>
+          </p>
+          <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0 md:pb-0" role="group" aria-label="Filtros">
+            <label class="filter">
+              <span class="text-muted">Data:</span>
+              <select data-date aria-label="Data">
+                {dates.map(([v, t]) => <option value={v} selected={filters.when === v}>{t}</option>)}
+              </select>
+            </label>
+            <label class="filter">
+              <span class="text-muted">Estado:</span>
+              <select data-uf aria-label="Estado">
+                <option value="">Todos</option>
+                {ufs.map((u) => <option value={u} selected={filters.uf === u}>{ufName[u]}</option>)}
+              </select>
+            </label>
+            <label class="filter">
+              <span class="text-muted">Esporte:</span>
+              <select data-sport aria-label="Esporte">
+                <option value="">Todos</option>
+                {sports.map((s) => <option value={s} selected={filters.sport === s}>{sportLabel[s]}</option>)}
+              </select>
+            </label>
+          </div>
+        </div>
+        <ul class="mt-5 grid gap-4 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-4" data-list set:html={items.map(eventCardHtml).join('')} />
+        <ul class="mt-4 hidden gap-4 sm:grid-cols-2 lg:grid-cols-4" data-list-skeleton aria-hidden="true">
+          {[0, 1, 2, 3].map(() => (
+            <li class="border-line bg-surface overflow-hidden rounded-3xl border">
+              <span class="skeleton block aspect-[4/3]" />
+              <span class="flex flex-col gap-2 p-4"><span class="skeleton block h-6 w-3/4 rounded" /><span class="skeleton block h-4 w-1/2 rounded" /><span class="skeleton block h-4 w-2/5 rounded" /></span>
+            </li>
+          ))}
+        </ul>
+        <div class="h-px" data-list-more aria-hidden="true"></div>
+        <div class:list={['py-16 text-center', total > 0 && 'hidden']} data-events-none>
+          <p class="text-lg font-bold">Nenhum evento encontrado.</p>
+          <p class="text-muted mt-1">Tente o nome da cidade, do esporte ou da organização, ou tire algum filtro.</p>
+          <button type="button" class="text-amber mt-4 font-extrabold hover:underline" data-events-clear>Ver todos os eventos</button>
+        </div>
+      </section>
+    )}
+
+    <section class="border-line bg-surface mt-16 flex flex-col items-start gap-5 rounded-3xl border p-6 sm:flex-row sm:items-center sm:p-9">
+      <div class="flex-1">
+        <h2 class="text-3xl font-extrabold sm:text-4xl">Quer o Reprize no seu evento?</h2>
+        <p class="text-paper/80 mt-2 max-w-2xl leading-7">
+          O time do Reprize grava os jogos, monta a página do evento e cuida da venda dos clipes para atletas e famílias. Conte o que você organiza e a gente responde.
+        </p>
+      </div>
+      <a href="mailto:contato@reprizeapp.com?subject=Reprize%20no%20meu%20evento" class="bg-amber text-ink flex-none rounded-full px-6 py-3.5 font-extrabold">Falar com o time</a>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .filter {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .filter:focus-within,
+  .filter:hover {
+    border-color: var(--color-amber);
+  }
+  .filter select {
+    appearance: none;
+    background: transparent
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb000' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      no-repeat right center / 1rem;
+    padding-right: 1.35rem;
+    font-weight: 800;
+    color: inherit;
+    outline: none;
+    cursor: pointer;
+  }
+  .filter option {
+    color: #0a0a0a;
+  }
+</style>
+
+<script>
+  import { eventCardHtml, type CardEvent } from '../../scripts/event-card';
+
+  // Filters and paging: a change of the text, date, state or sport asks the server for a new list (the address keeps
+  // the filters, so a filtered list can be shared); scrolling near the end asks for the next page.
+  const PAGE = 24;
+  const input = document.querySelector<HTMLInputElement>('[data-events-q]');
+  const list = document.querySelector<HTMLElement>('[data-list]');
+  const skeleton = document.querySelector<HTMLElement>('[data-list-skeleton]');
+  const busy = document.querySelector<HTMLElement>('[data-list-busy]');
+  const none = document.querySelector<HTMLElement>('[data-events-none]');
+  const countEl = document.querySelector<HTMLElement>('[data-count]');
+  const title = document.querySelector<HTMLElement>('[data-title]');
+  const more = document.querySelector<HTMLElement>('[data-list-more]');
+  const selects = {
+    data: document.querySelector<HTMLSelectElement>('[data-date]'),
+    uf: document.querySelector<HTMLSelectElement>('[data-uf]'),
+    esporte: document.querySelector<HTMLSelectElement>('[data-sport]'),
+  };
+  let total = Number(document.querySelector<HTMLElement>('[data-section]')?.dataset.total ?? 0);
+  let shown = list?.children.length ?? 0;
+  let loading = false;
+  let asked = 0;
+
+  const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR')} eventos`);
+
+  function params(): URLSearchParams {
+    const p = new URLSearchParams();
+    const q = input?.value.trim() ?? '';
+    if (q) p.set('q', q);
+    for (const [k, s] of Object.entries(selects)) if (s?.value) p.set(k, s.value);
+    return p;
+  }
+
+  function paintTitle() {
+    if (!title) return;
+    const typed = input?.value.trim() ?? '';
+    if (!typed) {
+      title.textContent = 'Eventos';
+      return;
+    }
+    const q = document.createElement('span');
+    q.className = 'text-amber';
+    q.textContent = typed;
+    title.replaceChildren('Resultados para ', q);
+  }
+
+  async function load(fresh: boolean) {
+    if (!list) return;
+    if (!fresh && (loading || shown >= total)) return;
+    const ask = ++asked;
+    loading = true;
+    const p = params();
+    if (fresh) {
+      history.replaceState(null, '', p.size ? `?${p}` : location.pathname);
+      paintTitle();
+      busy?.classList.remove('hidden');
+      list.style.opacity = '0.45';
+    } else {
+      skeleton?.classList.replace('hidden', 'grid');
+    }
+    p.set('from', String(fresh ? 0 : shown));
+    try {
+      const response = await fetch(`/api/events/list?${p}`);
+      if (!response.ok) throw new Error(String(response.status));
+      const page: { items: CardEvent[]; total: number } = await response.json();
+      if (ask !== asked) return;
+      const html = page.items.map(eventCardHtml).join('');
+      if (fresh) list.innerHTML = html;
+      else list.insertAdjacentHTML('beforeend', html);
+      total = page.total;
+      shown = list.children.length;
+      if (countEl) countEl.textContent = count(total);
+      none?.classList.toggle('hidden', total > 0);
+    } catch {
+      if (ask === asked && countEl) countEl.textContent = 'Não deu para carregar. Role de novo para tentar.';
+    } finally {
+      if (ask === asked) {
+        loading = false;
+        busy?.classList.add('hidden');
+        skeleton?.classList.replace('grid', 'hidden');
+        list.style.opacity = '';
+        // Still room on screen: the next page.
+        if (more && shown < total && more.getBoundingClientRect().top < innerHeight + 600) void load(false);
+      }
+    }
+  }
+
+  if (more) new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && load(false), { rootMargin: '600px' }).observe(more);
+
+  let typing: ReturnType<typeof setTimeout> | undefined;
+  input?.addEventListener('input', () => {
+    clearTimeout(typing);
+    typing = setTimeout(() => load(true), 300);
+    clearTimeout(athleteTimer);
+    athleteTimer = setTimeout(() => findAthletes(input.value.trim()), 300);
+  });
+  Object.values(selects).forEach((s) => s?.addEventListener('change', () => load(true)));
+  document.querySelector('[data-events-form]')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    input?.blur();
+    clearTimeout(typing);
+    void load(true);
+    document.querySelector('[data-section]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  document.querySelector('[data-events-clear]')?.addEventListener('click', () => {
+    if (input) input.value = '';
+    Object.values(selects).forEach((s) => s && (s.value = ''));
+    athletes?.classList.add('hidden');
+    void load(true);
+  });
+
+  // Athletes: a name typed here is searched in every published event (database function search_athletes).
+  const athletes = document.querySelector<HTMLElement>('[data-athletes]');
+  const athleteList = document.querySelector<HTMLElement>('[data-athletes-list]');
+  const athleteBusy = document.querySelector<HTMLElement>('[data-athletes-busy]');
+  let athleteTimer: ReturnType<typeof setTimeout> | undefined;
+  let athleteAsk = 0;
+  type Hit = { event_slug: string; event_name: string; athlete: string; clips: number };
+
+  async function findAthletes(text: string) {
+    const ask = ++athleteAsk;
+    if (text.length < 3) {
+      athletes?.classList.add('hidden');
+      return;
+    }
+    athleteBusy?.classList.remove('hidden');
+    try {
+      const response = await fetch(`/api/events/athletes?q=${encodeURIComponent(text)}`);
+      const hits: Hit[] = (await response.json()).hits ?? [];
+      if (ask !== athleteAsk || !athleteList) return;
+      athleteList.replaceChildren(
+        ...hits.map((h) => {
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = `/eventos/${h.event_slug}?busca=${encodeURIComponent(h.athlete)}`;
+          a.className = 'border-line bg-surface hover:border-amber flex items-center gap-3 rounded-2xl border p-4 transition-colors';
+          const badge = document.createElement('span');
+          badge.className = 'bg-amber text-ink flex size-11 flex-none items-center justify-center rounded-full font-extrabold';
+          badge.textContent = h.athlete.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
+          const text = document.createElement('span');
+          text.className = 'min-w-0 flex-1';
+          const name = document.createElement('strong');
+          name.className = 'block truncate';
+          name.textContent = h.athlete;
+          const where = document.createElement('span');
+          where.className = 'text-muted block truncate text-sm';
+          where.textContent = h.event_name;
+          text.append(name, where);
+          const n = document.createElement('span');
+          n.className = 'text-amber flex-none text-sm font-extrabold';
+          n.textContent = h.clips === 1 ? '1 clipe' : `${h.clips} clipes`;
+          a.append(badge, text, n);
+          li.append(a);
+          return li;
+        }),
+      );
+      athletes?.classList.toggle('hidden', hits.length === 0);
+    } catch {
+      if (ask === athleteAsk) athletes?.classList.add('hidden');
+    } finally {
+      if (ask === athleteAsk) athleteBusy?.classList.add('hidden');
+    }
+  }
+  if ((input?.value.trim().length ?? 0) >= 3) void findAthletes(input!.value.trim());
+  if (PAGE && more && shown < total && more.getBoundingClientRect().top < innerHeight + 600) void load(false);
+</script>

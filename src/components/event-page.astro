@@ -1,12 +1,15 @@
 ---
 import BaseLayout from '../layouts/base-layout.astro';
-import { mediaUrl, pricesOf, type LoadResult } from '../data/events';
+import SportCover from './sport-cover.astro';
+import { CLIP_PAGE, mediaUrl, organizerLinks, pricesOf, sportLabel, type LoadResult } from '../data/events';
 import { money } from '../data/pricing';
 
-// A championship's gallery (Reprize Studio, web side), reprizeapp.com/events/<slug>: the games the team published from
-// the Mac, each clip with its watermarked preview, a search by athlete, and a cart with the championship's prices and
-// discounts. Plan: "Reprize Studio: galeria e venda de clipes" (Claude Doc). Portuguese only for now (the championships
-// are in Brazil).
+// An event's page, reprizeapp.com/eventos/<slug> (design: "Site de eventos Reprize", version A): the games the Reprize
+// team published, their clips in a grid (8 a row on wide screens) that grows as the visitor scrolls, a search by
+// athlete (the names stay hidden: the tags only help find the clips), a clip player (a window on wide screens, full
+// screen on phones) that switches between the 2 files a buyer gets (Modo Foco: Bola and the original), each in a
+// watermarked full-quality preview, and a cart with the event's prices and discounts. Before the event starts it shows
+// "Em breve" with a countdown. Portuguese only for now (the events are in Brazil).
 
 interface Props {
   slug: string;
@@ -25,383 +28,1305 @@ const when = event?.starts_on
     ? `${day(event.starts_on)} a ${day(event.ends_on)}`
     : day(event.starts_on)
   : null;
-const place = [when, event?.venue, event?.city].filter(Boolean).join(' · ');
-const salesEnd = event?.sales_end_at
-  ? new Date(event.sales_end_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })
-  : null;
+const venue = [event?.venue, event?.city].filter(Boolean).join(' · ');
+const place = [when, venue].filter(Boolean).join(' · ');
+// Brazil's date decides: published before the first day it is "Em breve"; between the first and the last, "Ao vivo".
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const upcoming = !!event?.starts_on && event.starts_on > today;
+const live = !!event?.starts_on && event.starts_on <= today && (event.ends_on ?? event.starts_on) >= today;
 const priced = gallery ? pricesOf(gallery) : null;
 const clipCount = gallery ? gallery.games.reduce((n, g) => n + g.clips.length, 0) : 0;
-const priceLine = priced
-  ? [
-      priced.prices.clipCents ? `Clipe ${money(priced.prices.clipCents)}` : null,
-      priced.prices.gameCents ? `jogo inteiro ${money(priced.prices.gameCents)}` : null,
-      ...priced.prices.tiers.map((t) => `${t.min}+ clipes ${t.pct}% off`),
-    ]
-      .filter(Boolean)
-      .join(' · ')
-  : '';
-const seconds = (ms: number | null) => (ms ? `${Math.round(ms / 1000)} s` : '');
-const cover = mediaUrl(event?.cover_key) ?? mediaUrl(gallery?.games[0]?.clips[0]?.cover_key) ?? undefined;
+const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+const firstCover = gallery?.media[0]?.cover ?? null;
+// No cover photo: the sport's court is drawn instead (SportCover); link previews then use the first clip's picture.
+const heroCover = mediaUrl(event?.cover_key);
+const ogCover = heroCover ?? firstCover ?? undefined;
+const showGallery = !!gallery && gallery.games.length > 0;
+const soon = upcoming && !showGallery;
+const rounds = gallery ? ([...new Set(gallery.games.map((g) => g.round).filter(Boolean))] as string[]) : [];
 
-const title = event ? `${event.name} · Clipes | Reprize` : 'Campeonato não encontrado | Reprize';
+const kind = event ? sportLabel[event.sport] : '';
+const links = organizerLinks(event?.organizer ?? null);
+const organizerName = event?.organizer?.name?.trim() || '';
+const initials = organizerName
+  .split(/\s+/)
+  .filter((w) => w.length > 2 || /^[A-ZÀ-Ú]/.test(w))
+  .slice(0, 2)
+  .map((w) => w[0]!.toUpperCase())
+  .join('');
+const hasOrganizer = !!organizerName || links.length > 0;
+// The event's discounts (set when the event is made): the clip count tiers and the whole game's price.
+const tiers = [...(priced?.prices.tiers ?? [])].filter((t) => t.min > 1 && t.pct > 0).sort((a, b) => a.min - b.min);
+const gamePrice = priced?.prices.gameCents ?? null;
+const showDeals = !!gallery?.selling && (tiers.length > 0 || !!gamePrice);
+
+const title = event ? `${event.name} · Clipes | Reprize` : 'Evento não encontrado | Reprize';
 const description = event
-  ? `${clipCount} clipes de ${event.name}${place ? ` (${place})` : ''}. Ache os seus pelo nome e baixe em alta qualidade.`
-  : 'Clipes de campeonatos gravados com o Reprize.';
+  ? soon
+    ? `${event.name}${place ? ` (${place})` : ''}. Os clipes saem aqui durante o evento.`
+    : `${clipCount} clipes de ${event.name}${place ? ` (${place})` : ''}. Ache os seus pelo nome e baixe em alta qualidade.`
+  : 'Clipes de eventos gravados com o Reprize.';
 
-const data = gallery && priced ? { eventId: gallery.event.id, selling: gallery.selling, ...priced } : null;
-const eyebrow = 'text-amber text-xs font-bold tracking-[0.24em] uppercase sm:text-sm';
+// What the page's script needs: prices, games, the light index of every clip (no names: nobody is exposed) and the
+// first page of pictures and previews (the rest come as the visitor scrolls).
+const data =
+  gallery && priced && event
+    ? {
+        eventId: event.id,
+        slug: event.slug,
+        name: event.name,
+        selling: gallery.selling,
+        prices: priced.prices,
+        page: CLIP_PAGE,
+        games: gallery.games.map((g) => ({
+          id: g.id,
+          name: g.name,
+          round: g.round,
+          court: g.court,
+          clips: g.clips.map((c) => c.id),
+          gameCents: g.price_game_cents,
+        })),
+        clips: gallery.games.flatMap((g) =>
+          g.clips.map((c, i) => ({
+            id: c.id,
+            game: g.id,
+            n: i + 1,
+            of: g.clips.length,
+            seconds: c.duration_ms ? Math.round(c.duration_ms / 1000) : null,
+          })),
+        ),
+        media: gallery.media,
+        calendar: event.starts_on
+          ? { starts: event.starts_on, ends: event.ends_on ?? event.starts_on, place: venue }
+          : null,
+      }
+    : null;
+
+const eyebrow = 'text-amber text-xs font-extrabold tracking-[0.2em] uppercase';
+const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-bold transition-colors hover:border-amber hover:text-amber';
 ---
 
-<BaseLayout locale="pt-BR" title={title} description={description} slug={`events/${slug}`} oneLocale noindex={!event?.indexable} ogImage={cover}>
+<BaseLayout locale="pt-BR" title={title} description={description} slug={`eventos/${slug}`} oneLocale noindex={!event?.indexable} ogImage={ogCover}>
   {
     !gallery || !event ? (
       <section class="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
-        <p class={eyebrow}>Reprize Studio</p>
+        <p class={eyebrow}>Eventos Reprize</p>
         <h1 class="mt-3 text-4xl font-extrabold sm:text-5xl">
-          {result.state === 'error' ? 'Não deu para abrir agora' : 'Campeonato não encontrado'}
+          {result.state === 'error' ? 'Não deu para abrir agora' : 'Evento não encontrado'}
         </h1>
         <p class="text-paper/80 mt-4 text-base leading-7">
           {result.state === 'error'
             ? 'Tente de novo em alguns minutos.'
-            : 'Confira o link com a organização do campeonato. A página só abre depois que os clipes são publicados.'}
+            : 'Confira o link com a organização do evento. A página só abre depois que o evento é publicado.'}
         </p>
+        <a href="/eventos" class="bg-amber text-ink mt-8 rounded-full px-6 py-3 font-extrabold">Ver os eventos</a>
       </section>
     ) : (
       <>
-        <section class="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-12">
-          <p class={eyebrow}>Clipes do campeonato</p>
-          <h1 class="mt-2 text-4xl font-extrabold sm:text-6xl">{event.name}</h1>
-          {place && <p class="text-paper/80 mt-2 text-base font-semibold sm:text-lg">{place}</p>}
-          {gallery.selling ? (
-            <p class="text-muted mt-3 text-sm sm:text-base">
-              {priceLine}
-              {salesEnd && <span class="text-amber font-bold"> · à venda até {salesEnd}</span>}
-            </p>
-          ) : (
-            <p class="text-amber mt-3 text-sm font-bold sm:text-base">As vendas deste campeonato terminaram.</p>
-          )}
-        </section>
+        <div class="mx-auto max-w-7xl px-4 pt-5 sm:px-6 sm:pt-7">
+          <nav aria-label="Você está em" class="text-muted flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <a href="/eventos" class="hover:text-amber">Eventos</a>
+            <span aria-hidden="true">/</span>
+            <a href={`/eventos?esporte=${event.sport}`} class="hover:text-amber">{kind}</a>
+            <span aria-hidden="true">/</span>
+            <span class="text-paper truncate">{event.name}</span>
+          </nav>
 
-        <div class="bg-ink/90 border-line sticky top-[49px] z-30 mt-6 border-y backdrop-blur-md sm:top-[69px]">
-          <div class="mx-auto max-w-6xl px-4 py-3 sm:px-6">
-            <label class="sr-only" for="gallery-search">Buscar pelo nome</label>
-            <input
-              id="gallery-search"
-              type="search"
-              autocomplete="off"
-              enterkeyhint="search"
-              placeholder="Seu nome, o time ou o @ do Instagram"
-              class="border-line bg-surface placeholder:text-muted focus:border-amber w-full rounded-2xl border px-4 py-3 text-base outline-none"
-              data-search
-            />
-            <p class="text-muted mt-2 min-h-5 text-sm" data-search-note aria-live="polite">
-              {clipCount === 1 ? '1 clipe' : `${clipCount} clipes`} em {gallery.games.length === 1 ? '1 jogo' : `${gallery.games.length} jogos`}
-            </p>
-          </div>
-        </div>
-
-        <section class="mx-auto max-w-6xl px-4 pt-6 pb-40 sm:px-6">
-          {gallery.games.length === 0 ? (
-            <p class="border-line bg-surface text-paper/80 rounded-3xl border px-6 py-16 text-center">
-              Os clipes aparecem aqui ao longo do campeonato. Volte daqui a pouco.
-            </p>
-          ) : (
-            gallery.games.map((game) => (
-              <article class="mb-12" data-game={game.id}>
-                <div class="flex flex-wrap items-end justify-between gap-3">
-                  <div class="min-w-0">
-                    <h2 class="text-2xl font-extrabold sm:text-3xl">{game.name}</h2>
-                    <p class="text-muted mt-1 text-sm">
-                      {[game.teams.join(' x '), game.round, game.court, game.clips.length === 1 ? '1 clipe' : `${game.clips.length} clipes`]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  </div>
-                  {gallery.selling && (game.price_game_cents ?? event.price_game_cents) ? (
-                    <button
-                      type="button"
-                      class="border-line hover:border-amber rounded-full border px-4 py-2 text-sm font-bold transition-colors aria-pressed:border-amber aria-pressed:text-amber"
-                      aria-pressed="false"
-                      data-whole={game.id}
-                    >
-                      Jogo inteiro · {money((game.price_game_cents ?? event.price_game_cents) as number)}
-                    </button>
-                  ) : null}
-                </div>
-                <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-                  {game.clips.map((clip) => (
-                    <li class="group border-line bg-surface overflow-hidden rounded-2xl border transition-colors" data-clip={clip.id} data-game-of={game.id}>
-                      <div class:list={['relative bg-black', clip.format === 'horizontal' ? 'aspect-video' : 'aspect-[9/16]']}>
-                        {mediaUrl(clip.preview_key) ? (
-                          <video
-                            class="absolute inset-0 h-full w-full cursor-pointer object-cover"
-                            src={mediaUrl(clip.preview_key)}
-                            poster={mediaUrl(clip.cover_key) ?? undefined}
-                            preload="none"
-                            muted
-                            loop
-                            playsinline
-                            aria-label={`Prévia: ${clip.name || `Clipe ${clip.position}`}`}
-                            data-preview
-                          />
-                        ) : (
-                          <span class="text-muted absolute inset-0 flex items-center justify-center text-sm">Sem prévia</span>
-                        )}
-                        <span
-                          class="pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity"
-                          data-play-icon
-                          aria-hidden="true"
-                        >
-                          <span class="flex h-12 w-12 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm">
-                            <svg viewBox="0 0 24 24" width="22" height="22" fill="white"><path d="M8 5v14l11-7z" /></svg>
-                          </span>
-                        </span>
-                        {clip.duration_ms ? (
-                          <span class="absolute top-2 left-2 rounded-md bg-black/60 px-1.5 py-0.5 text-xs font-bold text-white">
-                            {seconds(clip.duration_ms)}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div class="flex items-start gap-2 p-3">
-                        <div class="min-w-0 flex-1">
-                          <p class="truncate text-sm font-bold">{clip.name || `Clipe ${clip.position}`}</p>
-                          {clip.athletes.length > 0 && <p class="text-muted mt-0.5 line-clamp-2 text-xs">{clip.athletes.join(', ')}</p>}
-                        </div>
-                        {gallery.selling && (
-                          <button
-                            type="button"
-                            class="border-line hover:border-amber aria-pressed:bg-amber aria-pressed:border-amber aria-pressed:text-ink flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors"
-                            aria-pressed="false"
-                            aria-label={`Escolher ${clip.name || `Clipe ${clip.position}`}`}
-                            data-pick={clip.id}
-                          >
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                              <path d="M12 5v14M5 12h14" data-plus />
-                              <path d="M5 12.5l4.5 4.5L19 7.5" data-check hidden />
-                            </svg>
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))
-          )}
-          <p class="text-muted hidden py-16 text-center" data-nothing>
-            Nada encontrado. Tente só o primeiro nome, o sobrenome ou o @ do Instagram.
-          </p>
-        </section>
-
-        {gallery.selling && (
-          <div class="fixed inset-x-0 bottom-0 z-40 translate-y-full p-3 transition-transform sm:p-4" data-cart aria-live="polite">
-            <div class="border-line bg-surface mx-auto flex max-w-3xl items-center gap-3 rounded-3xl border p-3 pl-5 shadow-2xl shadow-black/60">
+          <section class="theme-dark border-line relative mt-4 overflow-hidden rounded-3xl border bg-[#141414]">
+            {heroCover ? (
+              <img src={heroCover} alt="" class="absolute inset-0 h-full w-full object-cover" fetchpriority="high" />
+            ) : (
+              <SportCover sport={event.sport} variant="wide" />
+            )}
+            <div class="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/10" aria-hidden="true" />
+            <div class="relative flex min-h-[300px] flex-col justify-end gap-5 p-5 sm:min-h-[400px] sm:flex-row sm:items-end sm:p-9">
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-bold sm:text-base">
-                  <span data-cart-count></span><span class="text-amber" data-cart-off></span>
-                </p>
-                <p class="truncate text-sm">
-                  <span class="text-lg font-extrabold" data-cart-total></span>
-                  <s class="text-muted ml-1" data-cart-full></s>
+                <div class="flex flex-wrap items-center gap-2">
+                  {upcoming && <span class="bg-amber rounded-full px-3 py-1 text-xs font-extrabold tracking-wider text-[#0a0a0a] uppercase">Em breve</span>}
+                  {live && (
+                    <span class="bg-rec inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold tracking-wider text-white uppercase">
+                      <span class="live-dot size-1.5 rounded-full bg-white" aria-hidden="true" />Ao vivo
+                    </span>
+                  )}
+                  <span class="rounded-full border border-white/40 px-3 py-1 text-xs font-bold text-white">{kind}</span>
+                </div>
+                <h1 class="mt-3 text-4xl font-extrabold text-white sm:text-6xl lg:text-7xl">{event.name}</h1>
+                <p class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-white/85 sm:text-base">
+                  {when && <span>{when}</span>}
+                  {venue && <span>{venue}</span>}
+                  {showGallery && <span>{plural(clipCount, 'clipe', 'clipes')} em {plural(gallery.games.length, 'jogo', 'jogos')}</span>}
                 </p>
               </div>
-              <button
-                type="button"
-                class="text-muted hover:text-paper hover:border-paper border-line flex h-10 w-10 shrink-0 items-center justify-center rounded-full border"
-                aria-label="Limpar a escolha"
-                title="Limpar a escolha"
-                data-cart-clear
-              >
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-              </button>
-              <button
-                type="button"
-                class="bg-amber text-ink inline-flex min-h-[52px] shrink-0 items-center justify-center rounded-2xl px-5 text-base font-extrabold sm:px-7 transition-transform hover:-translate-y-0.5 disabled:opacity-60"
-                data-cart-buy
-              >
-                Comprar
+              <button type="button" class={`${pill} shrink-0 self-start border-white/40 text-white sm:self-auto`} data-share-event>
+                <svg viewBox="0 0 24 24" class="size-[18px]" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
+                Compartilhar
               </button>
             </div>
-            <p class="text-muted mx-auto mt-2 hidden max-w-3xl text-center text-sm" data-cart-message></p>
+          </section>
+        </div>
+
+        {soon ? (
+          <div class="mx-auto grid max-w-7xl gap-6 px-4 pt-6 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div class="flex min-w-0 flex-col gap-6">
+              <section class="border-line bg-surface flex flex-wrap items-center gap-5 rounded-3xl border p-5 sm:p-7">
+                <div class="flex gap-3" data-countdown aria-live="off">
+                  <span class="border-line bg-ink flex w-20 flex-col items-center rounded-2xl border py-3">
+                    <span class="font-display text-4xl font-extrabold" data-count-days>–</span>
+                    <span class="text-muted text-xs font-bold">dias</span>
+                  </span>
+                  <span class="border-line bg-ink flex w-20 flex-col items-center rounded-2xl border py-3">
+                    <span class="font-display text-4xl font-extrabold" data-count-hours>–</span>
+                    <span class="text-muted text-xs font-bold">horas</span>
+                  </span>
+                </div>
+                <div class="min-w-[220px] flex-1">
+                  <h2 class="text-2xl font-extrabold sm:text-3xl">Os clipes saem durante o evento</h2>
+                  <p class="text-paper/80 mt-1 text-sm leading-6">
+                    {event.starts_on && `Começa em ${day(event.starts_on)}. `}Cada lance vira clipe poucos minutos depois. Volte nos dias de jogo.
+                  </p>
+                </div>
+                {data?.calendar && (
+                  <button type="button" class={pill} data-calendar>
+                    <svg viewBox="0 0 24 24" class="size-[18px]" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></svg>
+                    Pôr na agenda
+                  </button>
+                )}
+              </section>
+              {event.description && (
+                <section>
+                  <h2 class="text-2xl font-extrabold">Sobre o evento</h2>
+                  <p class="text-paper/80 mt-2 max-w-3xl text-base leading-7 whitespace-pre-line">{event.description}</p>
+                </section>
+              )}
+              <section class="grid gap-3 sm:grid-cols-3">
+                {[
+                  ['1', 'O Reprize grava os jogos', 'Celulares nas quadras, sem ninguém filmando.'],
+                  ['2', 'Cada lance vira clipe', 'Publicados aqui durante o evento.'],
+                  ['3', 'Você acha pelo nome', 'E leva o original e o Modo Foco: Bola.'],
+                ].map(([n, h, p]) => (
+                  <div class="border-line bg-surface rounded-2xl border p-5">
+                    <span class="font-display text-amber text-4xl font-extrabold">{n}</span>
+                    <p class="mt-2 font-extrabold">{h}</p>
+                    <p class="text-muted mt-1 text-sm">{p}</p>
+                  </div>
+                ))}
+              </section>
+            </div>
+            <aside class="border-line bg-surface flex h-fit flex-col gap-4 rounded-3xl border p-5 sm:p-6">
+              {hasOrganizer && (
+                <div>
+                  <p class="text-muted text-xs font-extrabold tracking-[0.15em] uppercase">Organização</p>
+                  {organizerName && (
+                    <div class="mt-3 flex items-center gap-3">
+                      <span class="bg-amber text-ink flex size-11 items-center justify-center rounded-full font-extrabold">{initials}</span>
+                      <strong class="text-lg">{organizerName}</strong>
+                    </div>
+                  )}
+                  {links.length > 0 && (
+                    <div class="mt-3 flex flex-wrap gap-2">
+                      {links.map((l) => (
+                        <a href={l.href} target={l.key === 'email' ? undefined : '_blank'} rel="noopener nofollow" class={pill}>{l.label}</a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              {priced && priced.prices.clipCents > 0 && (
+                <div class:list={['flex flex-col gap-2', hasOrganizer && 'border-line border-t pt-4']}>
+                  <span class="flex justify-between text-sm"><span class="text-muted">Clipe</span><strong>{money(priced.prices.clipCents)}</strong></span>
+                  {priced.prices.gameCents && (
+                    <span class="flex justify-between text-sm"><span class="text-muted">Jogo inteiro</span><strong>{money(priced.prices.gameCents)}</strong></span>
+                  )}
+                  {tiersLine && <span class="text-amber text-sm font-bold">{tiersLine}</span>}
+                  <span class="text-muted text-xs leading-5">Cada clipe vem em 2 arquivos: o original e o Modo Foco: Bola.</span>
+                </div>
+              )}
+            </aside>
           </div>
+        ) : (
+          <>
+            {(event.description || !gallery.selling || hasOrganizer) && (
+            <section class="mx-auto grid max-w-7xl gap-6 px-4 pt-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+              <div class="flex min-w-0 flex-col gap-4">
+                {event.description && <p class="text-paper/85 max-w-3xl text-base leading-7 whitespace-pre-line">{event.description}</p>}
+                {!gallery.selling && <p class="text-amber text-sm font-bold sm:text-base">As vendas deste evento terminaram.</p>}
+              </div>
+              {hasOrganizer && (
+                <aside class="border-line bg-surface h-fit rounded-3xl border p-5">
+                  <p class="text-muted text-xs font-extrabold tracking-[0.15em] uppercase">Organização</p>
+                  {organizerName && (
+                    <div class="mt-3 flex items-center gap-3">
+                      <span class="bg-amber text-ink flex size-11 items-center justify-center rounded-full font-extrabold">{initials}</span>
+                      <strong class="text-lg">{organizerName}</strong>
+                    </div>
+                  )}
+                  {links.length > 0 && (
+                    <div class="mt-3 flex flex-wrap gap-2">
+                      {links.map((l) => (
+                        <a href={l.href} target={l.key === 'email' ? undefined : '_blank'} rel="noopener nofollow" class={pill}>{l.label}</a>
+                      ))}
+                    </div>
+                  )}
+                </aside>
+              )}
+            </section>
+            )}
+
+            {showGallery && (
+              <section class="mx-auto mt-8 max-w-7xl px-4 sm:px-6">
+                <div class="border-line bg-surface rounded-3xl border p-5 sm:p-7">
+                  <h2 class="text-3xl font-extrabold sm:text-4xl">Ache seus clipes</h2>
+                  <form class="mt-4 flex gap-2" role="search" data-search-form>
+                    <label class="sr-only" for="gallery-search">Seu nome</label>
+                    <div class="border-line bg-ink focus-within:border-amber flex min-w-0 flex-1 items-center gap-2 rounded-2xl border px-4 transition-colors">
+                      <svg viewBox="0 0 24 24" class="text-muted size-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                      <input
+                        id="gallery-search"
+                        type="search"
+                        autocomplete="off"
+                        enterkeyhint="search"
+                        placeholder="Seu nome, a dupla ou o @"
+                        class="placeholder:text-muted min-w-0 flex-1 bg-transparent py-3.5 text-base outline-none"
+                        data-search
+                      />
+                      <span class="spinner hidden size-5 shrink-0" data-search-busy aria-hidden="true" />
+                    </div>
+                    <button type="submit" class="bg-amber text-ink rounded-2xl px-5 font-extrabold sm:px-7">Buscar</button>
+                  </form>
+                  <div class="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-1 text-sm">
+                    <p class="text-muted min-h-5" data-search-note aria-live="polite">
+                      {plural(clipCount, 'clipe', 'clipes')} em {plural(gallery.games.length, 'jogo', 'jogos')}
+                    </p>
+                    <p class="text-muted sm:text-right">Pelo seu nome, pela dupla ou pelo @ do Instagram. Erros de digitação e acentos não atrapalham.</p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {showGallery && showDeals && (
+              <section class="mx-auto mt-6 max-w-7xl px-4 sm:px-6" aria-labelledby="deals-title">
+                <h2 id="deals-title" class="text-muted text-xs font-extrabold tracking-[0.2em] uppercase">Descontos deste evento</h2>
+                <ul class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
+                  <li class="border-line bg-surface flex items-center gap-3 rounded-2xl border p-4">
+                    <span class="bg-paper/10 text-paper flex size-11 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold">1</span>
+                    <span class="min-w-0">
+                      <strong class="block">{money(priced!.prices.clipCents)} por clipe</strong>
+                      <span class="text-muted block text-sm">Original + Modo Foco: Bola</span>
+                    </span>
+                  </li>
+                  {tiers.map((t) => (
+                    <li class="border-amber/40 bg-amber/10 flex items-center gap-3 rounded-2xl border p-4">
+                      <span class="bg-amber text-ink flex size-11 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold">-{t.pct}%</span>
+                      <span class="min-w-0">
+                        <strong class="block">A partir de {t.min} clipes</strong>
+                        <span class="text-muted block text-sm">{t.pct}% de desconto em todos</span>
+                      </span>
+                    </li>
+                  ))}
+                  {gamePrice && (
+                    <li class="border-amber/40 bg-amber/10 flex items-center gap-3 rounded-2xl border p-4">
+                      <span class="bg-amber text-ink flex size-11 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5" /><rect x="14" y="4" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+                      </span>
+                      <span class="min-w-0">
+                        <strong class="block">Jogo inteiro por {money(gamePrice)}</strong>
+                        <span class="text-muted block text-sm">Todos os clipes de um jogo</span>
+                      </span>
+                    </li>
+                  )}
+                </ul>
+              </section>
+            )}
+
+            {rounds.length > 1 && (
+              <div class="mx-auto mt-5 flex max-w-7xl gap-2 overflow-x-auto px-4 pb-1 sm:px-6" role="group" aria-label="Filtrar por fase" data-rounds>
+                <button type="button" class="round-chip" aria-pressed="true" data-round="">Todos</button>
+                {rounds.map((r) => (
+                  <button type="button" class="round-chip" aria-pressed="false" data-round={r}>{r}</button>
+                ))}
+              </div>
+            )}
+
+            <section class="mx-auto max-w-7xl px-4 pt-6 pb-44 sm:px-6">
+              {!showGallery ? (
+                <p class="border-line bg-surface text-paper/80 rounded-3xl border px-6 py-16 text-center">
+                  Os clipes aparecem aqui ao longo do evento. Volte daqui a pouco.
+                </p>
+              ) : (
+                <>
+                  <div data-grid aria-live="polite">
+                    <ul class="clip-grid" aria-hidden="true" data-grid-first>
+                      {Array.from({ length: 16 }, () => <li class="skeleton aspect-[9/16] rounded-xl" />)}
+                    </ul>
+                  </div>
+                  <ul class="clip-grid mt-3 hidden" aria-hidden="true" data-grid-skeleton>
+                    {Array.from({ length: 8 }, () => <li class="skeleton aspect-[9/16] rounded-xl" />)}
+                  </ul>
+                  <div class="h-px" data-grid-more aria-hidden="true"></div>
+                  <p class="text-muted hidden py-8 text-center text-sm" data-grid-end>Esses são todos os clipes.</p>
+                  <div class="hidden py-8 text-center" data-grid-error>
+                    <p class="text-paper/85 font-bold">Não deu para carregar mais clipes.</p>
+                    <button type="button" class="text-amber mt-2 font-extrabold hover:underline" data-grid-retry>Tentar de novo</button>
+                  </div>
+                </>
+              )}
+              <div class="hidden py-16 text-center" data-nothing>
+                <p class="text-paper/85 text-lg font-bold">Nenhum clipe com esse nome.</p>
+                <p class="text-muted mt-1">Tente só o primeiro nome, o sobrenome ou o @ do Instagram.</p>
+                <button type="button" class="text-amber mt-4 font-extrabold hover:underline" data-search-clear>Ver todos os clipes</button>
+              </div>
+            </section>
+
+            {gallery.selling && (
+              <div class="fixed inset-x-0 bottom-0 z-40 translate-y-[120%] p-3 transition-transform duration-300 sm:p-4" data-cart aria-live="polite">
+                <div class="border-line bg-surface mx-auto flex max-w-3xl items-center gap-3 rounded-3xl border p-3 pl-5 shadow-2xl shadow-black/50">
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs leading-5 font-bold sm:text-sm">
+                      <span data-cart-count></span><span class="text-amber" data-cart-off></span>
+                    </p>
+                    <p class="truncate">
+                      <span class="text-lg font-extrabold" data-cart-total></span>
+                      <s class="text-muted ml-1 text-sm" data-cart-full></s>
+                    </p>
+                    <p class="text-amber text-xs leading-4 font-bold" data-cart-nudge></p>
+                  </div>
+                  <button
+                    type="button"
+                    class="text-muted hover:text-paper hover:border-paper border-line flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors"
+                    aria-label="Limpar a escolha"
+                    title="Limpar a escolha"
+                    data-cart-clear
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="bg-amber text-ink inline-flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-2xl px-5 text-base font-extrabold shadow-lg shadow-amber/20 transition-[transform,filter,box-shadow] hover:-translate-y-0.5 hover:brightness-110 hover:shadow-amber/40 active:translate-y-0 active:scale-[0.98] disabled:opacity-70 sm:px-7"
+                    data-cart-buy
+                  >
+                    <span class="spinner hidden size-4" aria-hidden="true" data-buy-busy />
+                    <span data-buy-label>Ir para o carrinho</span>
+                    <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-buy-arrow><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                  </button>
+                </div>
+                <p class="bg-surface border-line mx-auto mt-2 hidden max-w-3xl rounded-2xl border px-4 py-2 text-center text-sm" data-cart-message></p>
+              </div>
+            )}
+
+            {showGallery && (
+              <dialog class="viewer theme-dark" aria-label="Clipe" data-viewer>
+                <div class="viewer-box">
+                  <div class="viewer-media" data-v-media>
+                    <div class="viewer-stage" data-protect>
+                      <img alt="" class="viewer-poster" draggable="false" data-v-poster />
+                      <video class="viewer-video is-on" muted playsinline loop preload="auto" disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback" data-v-video="focus" />
+                      <video class="viewer-video" muted playsinline loop preload="none" disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback" data-v-video="original" />
+                      <span class="spinner viewer-spinner" aria-hidden="true" data-v-loading />
+                      <p class="viewer-nopreview hidden" data-v-nopreview>A prévia deste clipe ainda não está pronta.</p>
+                    </div>
+                    <div class="viewer-modes" role="radiogroup" aria-label="Versão do clipe" data-v-modes>
+                      <span class="viewer-modes-pill" aria-hidden="true" data-v-modes-pill />
+                      <button type="button" role="radio" aria-checked="true" data-v-mode="focus">Modo Foco: Bola</button>
+                      <button type="button" role="radio" aria-checked="false" data-v-mode="original">Original</button>
+                    </div>
+                    <p class="viewer-mute">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></svg>
+                      Som original da gravação após a compra
+                    </p>
+                    <div class="viewer-controls">
+                      <button type="button" class="viewer-round" aria-label="Pausar" data-v-play>
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" data-pause /><path d="M8 5v14l11-7z" data-resume hidden /></svg>
+                      </button>
+                      <input type="range" class="viewer-seek" min="0" max="1000" step="1" value="0" aria-label="Posição no clipe" data-v-seek />
+                      <span class="viewer-time text-xs font-bold tabular-nums" data-v-time>0:00</span>
+                    </div>
+                    <p class="viewer-swipe">Deslize para o próximo</p>
+                  </div>
+                  <div class="viewer-info">
+                    <div class="viewer-head flex items-start gap-2">
+                      <div class="min-w-0 flex-1">
+                        <p class={eyebrow} data-v-eyebrow></p>
+                        <h2 class="mt-1 text-3xl leading-none font-extrabold text-white md:text-4xl" data-v-title></h2>
+                        <p class="mt-2 text-sm font-semibold text-white/70" data-v-meta></p>
+                      </div>
+                      <div class="viewer-menu-wrap relative">
+                        <button type="button" class="viewer-round viewer-outline" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false" data-v-more>⋯</button>
+                        <div role="menu" class="viewer-menu hidden" data-v-menu>
+                          <button type="button" role="menuitem" data-v-copy>Copiar link do clipe</button>
+                          <a role="menuitem" target="_blank" rel="noopener" data-v-whatsapp>Enviar no WhatsApp</a>
+                          <a role="menuitem" class="text-[#ff6b62]" data-v-remove>Pedir remoção</a>
+                        </div>
+                      </div>
+                      <button type="button" class="viewer-round viewer-outline viewer-close" aria-label="Fechar" data-v-close>
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                      </button>
+                    </div>
+                    {gallery.selling && (
+                      <div class="viewer-buy flex flex-col gap-3">
+                        <p class="viewer-price items-baseline gap-2">
+                          <span class="font-display text-5xl font-extrabold text-white">{money(priced!.prices.clipCents)}</span>
+                          <span class="text-muted text-sm">este clipe · 2 arquivos</span>
+                        </p>
+                        <p class="border-amber/50 bg-amber/15 text-amber hidden rounded-xl border px-3 py-2.5 text-sm font-bold" data-v-nudge></p>
+                        <button type="button" class="cart-add" aria-pressed="false" data-v-add>
+                          <span class="cart-add-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" data-add-cart><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M2.5 3.5h2.6l2.4 12h11l2-8.5H6.2" /><path d="M14 8.5v5M11.5 11h5" /></svg>
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" data-add-check hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                          </span>
+                          <span class="cart-add-text">
+                            <span class="block" data-add-label>Adicionar ao carrinho</span>
+                            <span class="cart-add-sub block" data-add-sub>{money(priced!.prices.clipCents)} · original + Modo Foco</span>
+                          </span>
+                        </button>
+                        <div class="viewer-after-add hidden gap-2" data-v-after>
+                          <button type="button" class="viewer-go flex-1" data-v-go>
+                            Ir para o carrinho
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                          </button>
+                          <button type="button" class="viewer-remove" data-v-unpick>Remover</button>
+                        </div>
+                        <button type="button" class="viewer-whole hidden" data-v-whole></button>
+                      </div>
+                    )}
+                    <div class="viewer-receive">
+                      <p class="font-extrabold text-white">O que você recebe: 2 arquivos por clipe</p>
+                      <div class="mt-2.5 grid gap-2.5 lg:grid-cols-2">
+                        <button type="button" class="receive-card" data-v-mode="focus">
+                          <span class="receive-thumb receive-vertical" data-v-thumb aria-hidden="true" />
+                          <span>
+                            <strong class="text-amber block text-sm">Modo Foco: Bola</strong>
+                            <span class="block text-xs leading-5 text-white/85">A câmera segue a bola sozinha. Vertical 9:16, pronto para Reels, Stories e TikTok.</span>
+                          </span>
+                        </button>
+                        <button type="button" class="receive-card" data-v-mode="original">
+                          <span class="receive-thumb receive-horizontal" data-v-thumb-original aria-hidden="true" />
+                          <span>
+                            <strong class="block text-sm text-white">Original</strong>
+                            <span class="text-muted block text-xs leading-5">O lance como foi gravado, em alta qualidade.</span>
+                          </span>
+                        </button>
+                      </div>
+                      <ul class="text-muted mt-3 list-disc pl-5 text-sm leading-7">
+                        <li>A prévia tem a marca do Reprize. Os arquivos que você compra vêm sem ela.</li>
+                        <li>Os arquivos vêm com o som original da gravação.</li>
+                        <li>O link chega por e-mail logo depois do pagamento e abre no app Reprize.</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="viewer-nav viewer-prev" aria-label="Clipe anterior" data-v-prev>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                </button>
+                <button type="button" class="viewer-nav viewer-next" aria-label="Próximo clipe" data-v-next>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+                </button>
+                <div class="viewer-toast hidden" role="status" data-v-toast></div>
+              </dialog>
+            )}
+          </>
         )}
+
+        <div class="toast hidden" role="status" data-toast></div>
         <script type="application/json" id="gallery-data" set:html={JSON.stringify(data)} />
       </>
     )
   }
 </BaseLayout>
 
-<script>
-  import { money, quote, type Prices, type PricedGame } from '../data/pricing';
-
-  type Data = { eventId: string; selling: boolean; prices: Prices; games: PricedGame[] };
-  const raw = document.getElementById('gallery-data')?.textContent;
-  const data: Data | null = raw ? JSON.parse(raw) : null;
-
-  if (data) {
-    const storeKey = `reprize-cart-${data.eventId}`;
-    const picked = new Set<string>();
-    try {
-      for (const id of JSON.parse(sessionStorage.getItem(storeKey) ?? '[]')) picked.add(id);
-    } catch {}
-    const known = new Set(data.games.flatMap((g) => g.clips));
-    for (const id of [...picked]) if (!known.has(id)) picked.delete(id);
-
-    const cart = document.querySelector<HTMLElement>('[data-cart]');
-    const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
-
-    function render() {
-      document.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => {
-        const on = picked.has(b.dataset.pick!);
-        b.setAttribute('aria-pressed', String(on));
-        b.querySelector('[data-plus]')?.toggleAttribute('hidden', on);
-        b.querySelector('[data-check]')?.toggleAttribute('hidden', !on);
-        b.closest('[data-clip]')?.classList.toggle('border-amber', on);
-      });
-      for (const g of data!.games) {
-        const whole = document.querySelector<HTMLButtonElement>(`[data-whole="${g.id}"]`);
-        whole?.setAttribute('aria-pressed', String(g.clips.every((c) => picked.has(c))));
-      }
-      if (!cart) return;
-      cart.classList.toggle('translate-y-full', picked.size === 0);
-      const q = quote(picked, data!.games, data!.prices);
-      const parts = [
-        q.wholeGames.length ? plural(q.wholeGames.length, 'jogo inteiro', 'jogos inteiros') : null,
-        q.looseClips.length ? plural(q.looseClips.length, 'clipe', 'clipes') : null,
-      ].filter(Boolean);
-      cart.querySelector('[data-cart-count]')!.textContent = parts.join(' + ');
-      cart.querySelector('[data-cart-total]')!.textContent = money(q.totalCents);
-      const saved = q.fullCents > q.totalCents;
-      cart.querySelector('[data-cart-full]')!.textContent = saved ? money(q.fullCents) : '';
-      cart.querySelector('[data-cart-off]')!.textContent = q.tier ? ` · ${q.tier.pct}% off` : '';
-      try {
-        sessionStorage.setItem(storeKey, JSON.stringify([...picked]));
-      } catch {}
-    }
-
-    document.addEventListener('click', (e) => {
-      const target = e.target as HTMLElement;
-      const pick = target.closest<HTMLButtonElement>('[data-pick]');
-      if (pick) {
-        const id = pick.dataset.pick!;
-        if (picked.has(id)) picked.delete(id);
-        else picked.add(id);
-        render();
-        return;
-      }
-      const whole = target.closest<HTMLButtonElement>('[data-whole]');
-      if (whole) {
-        const game = data!.games.find((g) => g.id === whole.dataset.whole);
-        if (!game) return;
-        const all = game.clips.every((c) => picked.has(c));
-        for (const c of game.clips) if (all) picked.delete(c);
-        else picked.add(c);
-        render();
-        return;
-      }
-      if (target.closest('[data-cart-clear]')) {
-        picked.clear();
-        render();
-        return;
-      }
-      const video = target.closest<HTMLVideoElement>('[data-preview]');
-      if (video) {
-        // One preview plays at a time.
-        document.querySelectorAll<HTMLVideoElement>('[data-preview]').forEach((v) => {
-          if (v !== video && !v.paused) v.pause();
-        });
-        if (video.paused) void video.play();
-        else video.pause();
-      }
-    });
-    document.querySelectorAll<HTMLVideoElement>('[data-preview]').forEach((v) => {
-      const icon = v.parentElement?.querySelector<HTMLElement>('[data-play-icon]');
-      v.addEventListener('play', () => icon?.classList.add('opacity-0'));
-      v.addEventListener('pause', () => icon?.classList.remove('opacity-0'));
-    });
-
-    // Buying: the checkout (Stripe) works the price out again on the server and sends the athlete to pay.
-    const buy = document.querySelector<HTMLButtonElement>('[data-cart-buy]');
-    const message = document.querySelector<HTMLElement>('[data-cart-message]');
-    buy?.addEventListener('click', async () => {
-      buy.disabled = true;
-      message?.classList.add('hidden');
-      try {
-        const response = await fetch('/api/events/checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ event: data.eventId, clips: [...picked] }),
-        });
-        const answer = response.ok ? await response.json() : null;
-        if (answer?.url) {
-          location.href = answer.url;
-          return;
-        }
-        if (message) {
-          message.textContent =
-            response.status === 404 ? 'A compra abre em breve. Seus clipes escolhidos ficam guardados nesta página.' : 'Não deu para abrir o pagamento. Tente de novo.';
-          message.classList.remove('hidden');
-        }
-      } catch {
-        if (message) {
-          message.textContent = 'Sem conexão. Tente de novo.';
-          message.classList.remove('hidden');
-        }
-      }
-      buy.disabled = false;
-    });
-
-    // Search: the database scores names (accents and typos forgiven), teams, @ and clip names.
-    const input = document.querySelector<HTMLInputElement>('[data-search]');
-    const note = document.querySelector<HTMLElement>('[data-search-note]');
-    const nothing = document.querySelector<HTMLElement>('[data-nothing]');
-    const initialNote = note?.textContent ?? '';
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let asked = 0;
-
-    function show(hits: Set<string> | null) {
-      let visible = 0;
-      document.querySelectorAll<HTMLElement>('[data-clip]').forEach((li) => {
-        const on = !hits || hits.has(li.dataset.clip!);
-        li.hidden = !on;
-        if (on) visible++;
-      });
-      document.querySelectorAll<HTMLElement>('[data-game]').forEach((article) => {
-        article.hidden = !article.querySelector('[data-clip]:not([hidden])');
-      });
-      nothing?.classList.toggle('hidden', !hits || visible > 0);
-      return visible;
-    }
-
-    async function search(text: string) {
-      const ask = ++asked;
-      if (text.length < 2) {
-        show(null);
-        if (note) note.textContent = initialNote;
-        return;
-      }
-      if (note) note.textContent = 'Buscando…';
-      try {
-        const response = await fetch(`/api/events/search?event=${data!.eventId}&q=${encodeURIComponent(text)}`);
-        const answer = await response.json();
-        if (ask !== asked) return;
-        const hits: { clip_id: string; athletes: string[] }[] = answer.hits ?? [];
-        const count = show(new Set(hits.map((h) => h.clip_id)));
-        const names = [...new Set(hits.flatMap((h) => h.athletes))].slice(0, 3);
-        if (note) {
-          note.textContent = count
-            ? `${count === 1 ? '1 clipe' : `${count} clipes`}${names.length ? ` com ${names.join(', ')}` : ''}`
-            : '';
-        }
-      } catch {
-        if (ask === asked && note) note.textContent = 'A busca falhou. Tente de novo.';
-      }
-    }
-
-    input?.addEventListener('input', () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => search(input.value.trim()), 250);
-    });
-    render();
+<style is:global>
+  .live-dot {
+    animation: live-pulse 1.2s ease-in-out infinite;
   }
+
+  @keyframes live-pulse {
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  .round-chip {
+    flex: none;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+  }
+
+  .round-chip:hover {
+    border-color: var(--color-amber);
+  }
+
+  .round-chip[aria-pressed='true'] {
+    background: var(--color-paper);
+    border-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  /* The clips: 3 a row on phones, up to 8 on wide screens. */
+  /* These rules are outside Tailwind's layers, so `hidden` would lose to their display: say it again. */
+  .clip-grid.hidden,
+  .viewer .hidden {
+    display: none;
+  }
+
+  .clip-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .clip-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .clip-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .clip-grid {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+  }
+
+  .clip-card {
+    transition:
+      border-color 0.15s,
+      box-shadow 0.2s,
+      transform 0.2s;
+  }
+
+  .clip-card:hover {
+    border-color: var(--color-amber);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  }
+
+  .clip-in {
+    animation: card-in 0.3s ease-out both;
+  }
+
+  [data-clip].is-picked .clip-card {
+    border-color: var(--color-amber);
+    box-shadow: 0 0 0 2px var(--color-amber);
+  }
+
+  .pick {
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      transform 0.15s;
+  }
+
+  .pick:hover {
+    transform: scale(1.1);
+    background: rgba(255, 176, 0, 0.85);
+    border-color: #ffb000;
+    color: #0a0a0a;
+  }
+
+  [data-clip].is-picked .pick {
+    background: #ffb000;
+    border-color: #ffb000;
+    color: #0a0a0a;
+  }
+
+  .game-whole {
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    padding: 0.6rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 800;
+    transition:
+      border-color 0.15s,
+      background-color 0.15s,
+      color 0.15s,
+      transform 0.15s;
+  }
+
+  .game-whole:hover {
+    border-color: var(--color-amber);
+    transform: translateY(-1px);
+  }
+
+  .game-whole[aria-pressed='true'] {
+    background: var(--color-amber);
+    border-color: var(--color-amber);
+    color: var(--color-ink);
+  }
+
+  .toast,
+  .viewer-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 7.5rem;
+    z-index: 60;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 2rem);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-paper);
+    border-radius: 1rem;
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    animation: toast-in 0.2s ease-out;
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 8px);
+    }
+  }
+
+  /* Screenshots and recordings: the pictures blur while the page is not in front or a capture key is held. */
+  [data-protect] {
+    transition: filter 0.12s;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  html.shield [data-protect] {
+    filter: blur(28px) brightness(0.7);
+  }
+
+  /* The clip player: a window on wide screens, the whole screen on phones (always dark). */
+  .viewer {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    background: #000;
+    color: #fff;
+    overflow: hidden;
+  }
+
+  .viewer::backdrop {
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(8px);
+  }
+
+  .viewer[open] {
+    display: block;
+    animation: viewer-in 0.2s ease-out;
+  }
+
+  @keyframes viewer-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .viewer-box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .viewer-media {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: #000;
+    touch-action: pan-x;
+  }
+
+  .viewer-stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .viewer-poster,
+  .viewer-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .viewer-poster {
+    filter: blur(2px);
+    opacity: 0.6;
+  }
+
+  .viewer-video {
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .viewer-video.is-on {
+    opacity: 1;
+  }
+
+  .viewer-spinner {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -1.375rem 0 0 -1.375rem;
+    color: #ffb000;
+    border-width: 3px;
+  }
+
+  .viewer-nopreview {
+    position: absolute;
+    inset: 45% 1.5rem auto;
+    text-align: center;
+    font-weight: 700;
+  }
+
+  /* Modo Foco | Original: a sliding pill under the chosen one. */
+  .viewer-modes {
+    position: absolute;
+    left: 50%;
+    top: 4.25rem;
+    transform: translateX(-50%);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(10, 10, 10, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(8px);
+    z-index: 2;
+  }
+
+  .viewer-modes > button {
+    position: relative;
+    z-index: 1;
+    width: 8.75rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.75);
+    transition: color 0.2s;
+  }
+
+  .viewer-modes > button:hover:not(:disabled) {
+    color: #fff;
+  }
+
+  .viewer-modes > button[aria-checked='true'] {
+    color: #0a0a0a;
+  }
+
+  .viewer-modes > button:disabled {
+    opacity: 0.4;
+  }
+
+  .viewer-modes-pill {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc(50% - 4px);
+    border-radius: 999px;
+    background: #ffb000;
+    transition: transform 0.28s cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+
+  .viewer-modes[data-mode='original'] .viewer-modes-pill {
+    transform: translateX(100%);
+  }
+
+  .viewer-mute {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 3.75rem;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    background: rgba(10, 10, 10, 0.6);
+    backdrop-filter: blur(8px);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.85);
+    pointer-events: none;
+  }
+
+  .viewer-controls {
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    z-index: 2;
+  }
+
+  .viewer-seek {
+    --p: 0%;
+    flex: 1;
+    height: 1.5rem;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .viewer-seek::-webkit-slider-runnable-track {
+    height: 5px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, #ffb000 var(--p), rgba(255, 255, 255, 0.3) var(--p));
+  }
+
+  .viewer-seek::-moz-range-track {
+    height: 5px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, #ffb000 var(--p), rgba(255, 255, 255, 0.3) var(--p));
+  }
+
+  .viewer-seek::-webkit-slider-thumb {
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    margin-top: -5px;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(255, 176, 0, 0.5);
+    transition: transform 0.15s;
+  }
+
+  .viewer-seek::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border: 0;
+    border-radius: 999px;
+    background: #fff;
+  }
+
+  .viewer-seek:hover::-webkit-slider-thumb,
+  .viewer-seek:active::-webkit-slider-thumb {
+    transform: scale(1.25);
+  }
+
+  .viewer-round {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    background: rgba(10, 10, 10, 0.6);
+    color: #fff;
+    font-size: 1.1rem;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      transform 0.15s;
+  }
+
+  .viewer-round:hover {
+    background: rgba(255, 255, 255, 0.14);
+    transform: scale(1.06);
+  }
+
+  .viewer-outline {
+    border: 1px solid #2e2e2e;
+  }
+
+  .viewer-outline:hover {
+    border-color: #ffb000;
+  }
+
+  .viewer-swipe {
+    position: absolute;
+    right: 0.75rem;
+    top: 7.75rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .viewer-info {
+    position: relative;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    background: #000;
+  }
+
+  /* On phones the close and menu buttons sit on the video's top bar. */
+  .viewer-menu-wrap,
+  .viewer-close {
+    position: fixed;
+    top: 0.75rem;
+    z-index: 3;
+  }
+
+  .viewer-close {
+    left: 0.75rem;
+  }
+
+  .viewer-menu-wrap {
+    right: 0.75rem;
+  }
+
+  .viewer-price,
+  .viewer-receive {
+    display: none;
+  }
+
+  .viewer-menu {
+    position: absolute;
+    right: 0;
+    top: 3.25rem;
+    z-index: 5;
+    width: 13rem;
+    padding: 0.375rem;
+    border: 1px solid #2e2e2e;
+    border-radius: 0.875rem;
+    background: #0a0a0a;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  }
+
+  .viewer-menu > * {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 0.7rem 0.75rem;
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .viewer-menu > *:hover {
+    background: #1c1c1c;
+  }
+
+  /* Add to cart: amber with the price; once in, a calm "No carrinho" with the way to the cart. */
+  .cart-add {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    width: 100%;
+    padding: 0.8rem 1.1rem;
+    border-radius: 1.1rem;
+    background: #ffb000;
+    color: #0a0a0a;
+    text-align: left;
+    box-shadow: 0 10px 30px rgba(255, 176, 0, 0.22);
+    transition:
+      transform 0.15s,
+      filter 0.15s,
+      box-shadow 0.2s,
+      background-color 0.2s,
+      color 0.2s;
+  }
+
+  .cart-add:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.08);
+    box-shadow: 0 14px 36px rgba(255, 176, 0, 0.35);
+  }
+
+  .cart-add:active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .cart-add-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 999px;
+    background: rgba(10, 10, 10, 0.12);
+  }
+
+  .cart-add-text {
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  .cart-add-sub {
+    font-size: 0.78rem;
+    font-weight: 700;
+    opacity: 0.75;
+  }
+
+  .cart-add[aria-pressed='true'] {
+    background: rgba(255, 176, 0, 0.12);
+    color: #ffb000;
+    box-shadow: inset 0 0 0 2px #ffb000;
+  }
+
+  .cart-add[aria-pressed='true'] .cart-add-icon {
+    background: #ffb000;
+    color: #0a0a0a;
+  }
+
+  .cart-add.pop {
+    animation: pop 0.35s ease-out;
+  }
+
+  @keyframes pop {
+    40% {
+      transform: scale(1.04);
+    }
+  }
+
+  .viewer-after-add:not(.hidden) {
+    display: flex;
+    animation: card-in 0.25s ease-out;
+  }
+
+  .viewer-go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.8rem 1rem;
+    background: #fff;
+    color: #0a0a0a;
+    font-weight: 800;
+    transition:
+      transform 0.15s,
+      background-color 0.15s;
+  }
+
+  .viewer-go:hover {
+    transform: translateY(-1px);
+    background: #ffe2a0;
+  }
+
+  .viewer-remove {
+    border-radius: 999px;
+    padding: 0.8rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    transition:
+      color 0.15s,
+      border-color 0.15s;
+  }
+
+  .viewer-remove:hover {
+    color: #ff6b62;
+    border-color: #ff6b62;
+  }
+
+  .viewer-whole {
+    border-radius: 999px;
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    transition:
+      border-color 0.15s,
+      color 0.15s;
+  }
+
+  .viewer-whole:hover,
+  .viewer-whole[aria-pressed='true'] {
+    border-color: #ffb000;
+    color: #ffb000;
+  }
+
+  .receive-card {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border-radius: 1rem;
+    border: 1px solid #2e2e2e;
+    text-align: left;
+    transition:
+      border-color 0.15s,
+      background-color 0.15s;
+  }
+
+  .receive-card:hover {
+    border-color: rgba(255, 176, 0, 0.6);
+  }
+
+  .receive-card[aria-current='true'] {
+    border: 2px solid #ffb000;
+    background: rgba(255, 176, 0, 0.1);
+  }
+
+  .receive-thumb video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+  }
+
+  .receive-thumb {
+    flex: none;
+    overflow: hidden;
+    border-radius: 6px;
+    background-size: cover;
+    background-position: center;
+    background-color: #222;
+  }
+
+  .receive-vertical {
+    width: 34px;
+    height: 60px;
+  }
+
+  .receive-horizontal {
+    width: 64px;
+    height: 36px;
+  }
+
+  .viewer-nav {
+    display: none;
+  }
+
+  .viewer-toast {
+    bottom: 11rem;
+  }
+
+  @media (min-width: 768px) {
+    .viewer {
+      background: transparent;
+    }
+
+    .viewer-box {
+      flex-direction: row;
+      width: min(1180px, calc(100vw - 10rem));
+      height: min(820px, calc(100dvh - 4rem));
+      margin: 2rem auto;
+      overflow: hidden;
+      border: 1px solid #2e2e2e;
+      border-radius: 1.75rem;
+      background: #141414;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    }
+
+    .viewer-media {
+      position: relative;
+      inset: auto;
+      flex: none;
+      width: 60%;
+    }
+
+    .viewer-modes {
+      top: 1rem;
+    }
+
+    .viewer-controls {
+      bottom: 1rem;
+      left: 1rem;
+      right: 1rem;
+      padding: 0.35rem 0.75rem 0.35rem 0.35rem;
+      border-radius: 999px;
+      background: rgba(10, 10, 10, 0.6);
+      backdrop-filter: blur(8px);
+    }
+
+    .viewer-swipe {
+      display: none;
+    }
+
+    .viewer-mute {
+      left: 1rem;
+      bottom: 4.5rem;
+    }
+
+    .viewer-info {
+      position: static;
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.75rem 1.75rem 2rem;
+      gap: 1.1rem;
+      background: transparent;
+    }
+
+    .viewer-menu-wrap,
+    .viewer-close {
+      position: static;
+    }
+
+    .viewer-price {
+      display: flex;
+    }
+
+    .viewer-receive {
+      display: block;
+      border-top: 1px solid #2e2e2e;
+      padding-top: 1rem;
+    }
+
+    .viewer-nav {
+      position: fixed;
+      top: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 3.25rem;
+      height: 3.25rem;
+      margin-top: -1.625rem;
+      border: 1px solid #2e2e2e;
+      border-radius: 999px;
+      background: #141414;
+      color: #fff;
+      transition:
+        border-color 0.15s,
+        transform 0.15s,
+        background-color 0.15s;
+    }
+
+    .viewer-nav:hover:not(:disabled) {
+      border-color: #ffb000;
+      background: #1f1f1f;
+      transform: scale(1.08);
+    }
+
+    .viewer-nav:disabled {
+      opacity: 0.35;
+    }
+
+    .viewer-prev {
+      left: 1.5rem;
+    }
+
+    .viewer-next {
+      right: 1.5rem;
+    }
+
+    .viewer-toast {
+      bottom: 3rem;
+    }
+  }
+</style>
+
+<script>
+  import { startEventPage } from '../scripts/event-gallery';
+
+  startEventPage();
 </script>

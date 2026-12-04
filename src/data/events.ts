@@ -1,5 +1,5 @@
 /**
- * A championship's gallery (Reprize Studio, web side): reprizeapp.com/events/<slug>. Read from the Supabase tables the
+ * A championship's gallery (Reprize Studio, web side): reprizeapp.com/eventos/<slug>. Read from the Supabase tables the
  * Studio writes (app repo: supabase/migrations/20261203200000_events.sql) with the publishable key: the database only
  * lets it see published championships, games and clips, and never the original file.
  *
@@ -46,7 +46,35 @@ export type GalleryEvent = {
   discount_tiers: Tier[] | null;
   indexable: boolean;
   sales_end_at: string | null;
+  description: string | null;
+  organizer: Organizer | null;
 };
+export const sportLabel: Record<GalleryEvent['sport'], string> = { basquete: 'Basquete', beachTennis: 'Beach tennis', tenis: 'Tênis' };
+
+/** Who runs the event and where to find them, as typed in the Studio (all optional). */
+export type Organizer = Partial<Record<'name' | 'instagram' | 'whatsapp' | 'facebook' | 'site' | 'tiktok' | 'youtube' | 'email', string>>;
+
+/** The organizer's contacts as links, in a fixed order; what cannot become a link is left out. */
+export function organizerLinks(o: Organizer | null): { key: string; label: string; href: string }[] {
+  if (!o) return [];
+  const handle = (v: string) => v.trim().replace(/^@/, '').replace(/^https?:\/\/[^/]+\//, '').replace(/\/$/, '');
+  const web = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, '')}`);
+  const out: { key: string; label: string; href: string }[] = [];
+  if (o.instagram) out.push({ key: 'instagram', label: `@${handle(o.instagram)}`, href: `https://instagram.com/${handle(o.instagram)}` });
+  if (o.whatsapp) {
+    const digits = o.whatsapp.replace(/\D/g, '');
+    if (digits.length >= 10) {
+      out.push({ key: 'whatsapp', label: o.whatsapp.trim(), href: `https://wa.me/${digits.length <= 11 ? `55${digits}` : digits}` });
+    }
+  }
+  if (o.site) out.push({ key: 'site', label: o.site.trim().replace(/^https?:\/\//i, '').replace(/\/$/, ''), href: web(o.site.trim()) });
+  if (o.facebook) out.push({ key: 'facebook', label: 'Facebook', href: web(o.facebook.trim().includes('.') ? o.facebook.trim() : `facebook.com/${handle(o.facebook)}`) });
+  if (o.tiktok) out.push({ key: 'tiktok', label: 'TikTok', href: `https://www.tiktok.com/@${handle(o.tiktok).replace(/^@/, '')}` });
+  if (o.youtube) out.push({ key: 'youtube', label: 'YouTube', href: o.youtube.trim().includes('.') ? web(o.youtube.trim()) : `https://youtube.com/@${handle(o.youtube)}` });
+  if (o.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email.trim())) out.push({ key: 'email', label: o.email.trim(), href: `mailto:${o.email.trim()}` });
+  return out;
+}
+
 export type GalleryGame = {
   id: string;
   slug: string;
@@ -57,26 +85,28 @@ export type GalleryGame = {
   price_game_cents: number | null;
   position: number;
 };
+/** A clip in the event's index: enough to order, count and price it (light: every clip of the event is listed). */
 export type GalleryClip = {
   id: string;
   game_id: string;
   position: number;
-  name: string | null;
   duration_ms: number | null;
   format: string;
-  cover_key: string | null;
-  preview_key: string | null;
 };
-export type GalleryAthlete = { id: string; name: string; team: string | null; instagram: string | null };
-type Tag = { athlete_id: string; clip_id: string | null; game_id: string | null };
+/** What a clip's card and player show, read a page at a time as the visitor scrolls (media addresses, ready to use). */
+export type ClipMedia = { id: string; cover: string | null; preview: string | null; previewOriginal: string | null };
 
 export type Gallery = {
   event: GalleryEvent;
-  games: (GalleryGame & { clips: (GalleryClip & { athletes: string[] })[] })[];
-  athletes: GalleryAthlete[];
+  games: (GalleryGame & { clips: GalleryClip[] })[];
+  /** The first page of clips' pictures and previews; the rest come from /api/events/clips. */
+  media: ClipMedia[];
   /** Still selling: published and before the end of sales. */
   selling: boolean;
 };
+
+/** Clips shown at first and then per page, as the visitor scrolls. */
+export const CLIP_PAGE = 32;
 
 export type LoadResult = { state: 'ok'; gallery: Gallery } | { state: 'not_found' | 'error' };
 
@@ -91,44 +121,162 @@ export async function loadGallery(slug: string): Promise<LoadResult> {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 80) return { state: 'not_found' };
   try {
     const events = await get<GalleryEvent[]>(
-      `events?slug=eq.${slug}&select=id,slug,name,sport,starts_on,ends_on,venue,city,cover_key,state,price_clip_cents,price_game_cents,discount_tiers,indexable,sales_end_at`,
+      `events?slug=eq.${slug}&select=id,slug,name,sport,starts_on,ends_on,venue,city,cover_key,state,price_clip_cents,price_game_cents,discount_tiers,indexable,sales_end_at,description,organizer`,
     );
     const event = events[0];
     if (!event) return { state: 'not_found' };
-    const [games, clips, athletes] = await Promise.all([
+    // Every game and the light index of every clip (ids, order, length): the cart prices whole games, and the search and
+    // the rounds filter work on all of them. Pictures and previews come a page at a time.
+    const [games, clips] = await Promise.all([
       get<GalleryGame[]>(
         `event_games?event_id=eq.${event.id}&select=id,slug,name,round,court,teams,price_game_cents,position&order=position,name`,
       ),
-      get<GalleryClip[]>(
-        `event_clips?event_id=eq.${event.id}&select=id,game_id,position,name,duration_ms,format,cover_key,preview_key&order=position`,
-      ),
-      get<GalleryAthlete[]>(`event_athletes?event_id=eq.${event.id}&select=id,name,team,instagram&order=name`),
+      get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=id,game_id,position,duration_ms,format&order=position`),
     ]);
-    const tags = athletes.length
-      ? await get<Tag[]>(`clip_tags?athlete_id=in.(${athletes.map((a) => a.id).join(',')})&select=athlete_id,clip_id,game_id`)
-      : [];
-    const names = new Map(athletes.map((a) => [a.id, a.name]));
-    const onGame = new Map<string, string[]>();
-    const onClip = new Map<string, string[]>();
-    for (const t of tags) {
-      const name = names.get(t.athlete_id);
-      if (!name) continue;
-      if (t.game_id) onGame.set(t.game_id, [...(onGame.get(t.game_id) ?? []), name]);
-      if (t.clip_id) onClip.set(t.clip_id, [...(onClip.get(t.clip_id) ?? []), name]);
-    }
     const shown = games
-      .map((g) => ({
-        ...g,
-        clips: clips
-          .filter((c) => c.game_id === g.id)
-          .map((c) => ({ ...c, athletes: [...new Set([...(onClip.get(c.id) ?? []), ...(onGame.get(g.id) ?? [])])] })),
-      }))
+      .map((g) => ({ ...g, clips: clips.filter((c) => c.game_id === g.id) }))
       .filter((g) => g.clips.length > 0);
+    const first = shown.flatMap((g) => g.clips.map((c) => c.id)).slice(0, CLIP_PAGE);
+    const media = (await clipMedia(event.id, first)) ?? [];
     const selling =
       event.state === 'published' && (!event.sales_end_at || Date.parse(event.sales_end_at) > Date.now()) && !!event.price_clip_cents;
-    return { state: 'ok', gallery: { event, games: shown, athletes, selling } };
+    return { state: 'ok', gallery: { event, games: shown, media, selling } };
   } catch {
     return { state: 'error' };
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (v: string) => UUID.test(v);
+
+/** Pictures and previews of some clips of an event (published ones only: the database decides). */
+export async function clipMedia(eventId: string, ids: string[]): Promise<ClipMedia[] | null> {
+  if (!isUuid(eventId)) return null;
+  const wanted = ids.filter(isUuid).slice(0, 64);
+  if (wanted.length === 0) return [];
+  type Row = { id: string; cover_key: string | null; preview_key: string | null; preview_original_key?: string | null };
+  const path = (cols: string) => `event_clips?event_id=eq.${eventId}&id=in.(${wanted.join(',')})&select=${cols}`;
+  try {
+    // The original framing's preview (column added 2026-12-04); before the database has it, a clip has only one.
+    const rows = await get<Row[]>(path('id,cover_key,preview_key,preview_original_key')).catch(() =>
+      get<Row[]>(path('id,cover_key,preview_key')),
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      cover: mediaUrl(r.cover_key),
+      preview: mediaUrl(r.preview_key),
+      previewOriginal: mediaUrl(r.preview_original_key),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+/** An event on the events home (reprizeapp.com/eventos): what its card needs. */
+export type EventCard = Pick<
+  GalleryEvent,
+  'id' | 'slug' | 'name' | 'sport' | 'starts_on' | 'ends_on' | 'venue' | 'city' | 'cover_key' | 'state' | 'price_clip_cents' | 'organizer'
+> & { uf: string | null; clips: number; phase: 'live' | 'soon' | 'past' };
+
+export type EventFilters = { q: string; sport: string; uf: string; when: string };
+export const EVENT_PAGE = 24;
+const SPORTS = ['basquete', 'beachTennis', 'tenis'];
+const WHENS = ['proximos', '7', '30', 'antigos'];
+
+/** Filters from an address's query string, with anything unknown dropped. */
+export function eventFilters(params: URLSearchParams): EventFilters {
+  const sport = params.get('esporte') ?? '';
+  const uf = (params.get('uf') ?? '').toUpperCase();
+  const when = params.get('data') ?? '';
+  return {
+    q: (params.get('q') ?? '').trim().slice(0, 60),
+    sport: SPORTS.includes(sport) ? sport : '',
+    uf: /^[A-Z]{2}$/.test(uf) ? uf : '',
+    when: WHENS.includes(when) ? when : '',
+  };
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/**
+ * A page of published events with these filters (on now first, then the coming ones, then the past ones) and how many
+ * there are in all. Read with the database function list_events; while the database does not have it yet, from the
+ * whole list, filtered here.
+ */
+export async function listEvents(
+  f: EventFilters,
+  offset = 0,
+  limit = EVENT_PAGE,
+): Promise<{ items: EventCard[]; total: number } | null> {
+  const { rest, key } = backend();
+  try {
+    const response = await fetch(`${rest}/rpc/list_events`, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_query: f.q,
+        p_sport: f.sport || null,
+        p_uf: f.uf || null,
+        p_when: f.when || null,
+        p_offset: offset,
+        p_limit: limit,
+      }),
+    });
+    if (response.ok) {
+      const rows = (await response.json()) as (EventCard & { total: number })[];
+      return { items: rows.map(({ total: _, ...e }) => e), total: Number(rows[0]?.total ?? 0) };
+    }
+  } catch {}
+  const all = await loadEvents();
+  if (!all) return null;
+  const words = fold(f.q).split(/\s+/).filter(Boolean);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const ago = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+  const rank = { live: 0, soon: 1, past: 2 } as const;
+  const hits = all
+    .filter((e) => {
+      const hay = fold([e.name, e.venue, e.city, e.uf, e.organizer?.name, sportLabel[e.sport]].filter(Boolean).join(' '));
+      const last = e.ends_on ?? e.starts_on ?? '';
+      return (
+        (!f.sport || e.sport === f.sport) &&
+        (!f.uf || e.uf === f.uf) &&
+        words.every((w) => hay.includes(w)) &&
+        (!f.when ||
+          (f.when === 'proximos' && e.phase === 'soon') ||
+          ((f.when === '7' || f.when === '30') && e.phase !== 'soon' && last >= ago(Number(f.when))) ||
+          (f.when === 'antigos' && e.phase === 'past' && last < ago(30)))
+      );
+    })
+    .sort((a, b) => {
+      const r = rank[a.phase] - rank[b.phase];
+      if (r) return r;
+      const d = (a.starts_on ?? '').localeCompare(b.starts_on ?? '');
+      return a.phase === 'soon' ? d : -d;
+    });
+  return { items: hits.slice(offset, offset + limit), total: hits.length };
+}
+
+/** Published events, newest first, with their clip counts and where they stand today (Brazil's date). */
+export async function loadEvents(): Promise<EventCard[] | null> {
+  try {
+    // The clip counts come from a database function (the REST API cannot count a table the site only has column
+    // grants on). Without them the cards just leave the count out.
+    const [rows, counts] = await Promise.all([
+      get<Omit<EventCard, 'clips' | 'phase'>[]>(
+        'events?select=id,slug,name,sport,starts_on,ends_on,venue,city,uf,cover_key,state,price_clip_cents,organizer' +
+          '&order=starts_on.desc.nullslast&limit=200',
+      ),
+      get<{ event_id: string; clips: number }[]>('rpc/event_clip_counts').catch(() => []),
+    ]);
+    const clipsOf = new Map(counts.map((c) => [c.event_id, c.clips]));
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    return rows.map((e) => ({
+      ...e,
+      clips: clipsOf.get(e.id) ?? 0,
+      phase: e.starts_on && e.starts_on > today ? 'soon' : e.starts_on && (e.ends_on ?? e.starts_on) >= today ? 'live' : 'past',
+    }));
+  } catch {
+    return null;
   }
 }
 
@@ -156,6 +304,33 @@ export async function searchClips(eventId: string, query: string): Promise<Searc
     });
     if (!response.ok) return null;
     return (await response.json()) as SearchHit[];
+  } catch {
+    return null;
+  }
+}
+
+export type AthleteHit = {
+  event_id: string;
+  event_slug: string;
+  event_name: string;
+  starts_on: string | null;
+  athlete_id: string;
+  athlete: string;
+  clips: number;
+  score: number;
+};
+
+/** An athlete's name across every published event (database function search_athletes), best first. */
+export async function searchAthletes(query: string): Promise<AthleteHit[] | null> {
+  const { rest, key } = backend();
+  try {
+    const response = await fetch(`${rest}/rpc/search_athletes`, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_query: query, p_limit: 12 }),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as AthleteHit[];
   } catch {
     return null;
   }
