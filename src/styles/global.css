@@ -187,3 +187,69 @@ html[data-theme='light'] .logo-dark {
 html[data-theme='light'] .logo-light {
   display: block;
 }
+
+/* A small loading ring in the current text color (buttons, searches, players). */
+.spinner {
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The ground of an event's drawn cover (src/scripts/sport-cover.ts). */
+.sport-cover {
+  background:
+    radial-gradient(circle at 60% 40%, rgba(255, 176, 0, 0.16), transparent 60%),
+    linear-gradient(135deg, #1a1a1a, #0b0b0b);
+}
+
+/* Everything that can be pressed shows the hand. */
+button:not(:disabled),
+[role='button'],
+[role='menuitem'],
+summary,
+select,
+label:has(> select) {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Placeholders while more items load, and the entrance of items added to a list. */
+.skeleton {
+  background: linear-gradient(90deg, var(--color-surface) 0%, var(--color-line) 50%, var(--color-surface) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.event-card-in {
+  animation: card-in 0.35s ease-out both;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .event-card-in {
+    animation: none;
+  }
+}

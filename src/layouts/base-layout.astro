@@ -21,9 +21,11 @@ interface Props {
   preloadImage?: string;
   /** Social preview image instead of the site's (a shared link shows its cover); its size is not known. */
   ogImage?: string;
+  /** A page in this language only (a championship's gallery): no alternates, and the language switch goes home. */
+  oneLocale?: boolean;
 }
 
-const { locale, title, description, slug = '', noindex = false, jsonLd = [], preloadImage } = Astro.props;
+const { locale, title, description, slug = '', noindex = false, jsonLd = [], preloadImage, oneLocale = false } = Astro.props;
 const t = useTranslations(locale);
 
 const canonical = getAbsoluteLocaleUrl(locale, slug);
@@ -42,8 +44,8 @@ const ogLocale = { 'pt-BR': 'pt_BR', en: 'en_US' }[locale];
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'} />
     <link rel="canonical" href={canonical} />
-    {alternates.map((a) => <link rel="alternate" hreflang={a.locale} href={a.href} />)}
-    <link rel="alternate" hreflang="x-default" href={getAbsoluteLocaleUrl('pt-BR', slug)} />
+    {oneLocale ? null : alternates.map((a) => <link rel="alternate" hreflang={a.locale} href={a.href} />)}
+    {oneLocale ? null : <link rel="alternate" hreflang="x-default" href={getAbsoluteLocaleUrl('pt-BR', slug)} />}
 
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -87,7 +89,7 @@ const ogLocale = { 'pt-BR': 'pt_BR', en: 'en_US' }[locale];
     >
       {t('a11y.skip')}
     </a>
-    <Header locale={locale} slug={slug} />
+    <Header locale={locale} slug={oneLocale ? '' : slug} />
     <main id="main">
       <slot />
     </main>

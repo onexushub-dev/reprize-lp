@@ -1,0 +1,13 @@
+---
+import { sportCoverHtml, type CoverVariant, type Sport } from '../scripts/sport-cover';
+
+// The cover of an event that has no photo (see src/scripts/sport-cover.ts, which the pages' scripts use too).
+interface Props {
+  sport: Sport;
+  variant: CoverVariant;
+}
+
+const { sport, variant } = Astro.props;
+---
+
+<Fragment set:html={sportCoverHtml(sport, variant)} />
