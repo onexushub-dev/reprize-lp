@@ -178,7 +178,7 @@ const ptBR: HomeCopy = {
       },
       bluetooth: {
         title: 'Controle Bluetooth',
-        body: 'Use o botão de um controle Bluetooth de câmera ou selfie.',
+        body: 'Pareie um controle Bluetooth de câmera ou selfie e aperte qualquer botão. O app mostra se ele está conectado e avisa se a conexão cair.',
       },
       phone: {
         title: 'Segundo celular',
@@ -195,11 +195,11 @@ const ptBR: HomeCopy = {
       { title: 'Velocidade, zoom e giro', body: 'Acelere, desacelere e enquadre o lance do jeito que ele merece.' },
       {
         title: 'Modo Foco: Jogadores e Bola',
-        body: 'Jogadores acompanha a jogada como numa transmissão de TV. Bola segue a bola no basquete e no beach tennis. Liga e desliga com um toque.',
+        body: 'Jogadores acompanha a jogada como numa transmissão de TV. Bola segue a bola no basquete, no beach tennis e no tênis. Liga e desliga com um toque.',
       },
       {
-        title: 'Galeria, apps ou link',
-        body: 'Salve na galeria, envie para qualquer app, um clipe ou vários de uma vez, ou mande um link com a gravação inteira.',
+        title: 'Galeria, apps ou compartilhamento',
+        body: 'Salve na galeria, envie para qualquer app, um clipe ou vários de uma vez, ou compartilhe a gravação inteira com quem jogou.',
       },
       { title: 'Compilação de clipes', body: 'Junte os clipes de uma gravação num vídeo só. Recurso do PRO.' },
     ],
@@ -223,19 +223,19 @@ const ptBR: HomeCopy = {
   share: {
     eyebrow: 'Compartilhamento',
     title: 'O jogo inteiro para a turma.',
-    subtitle: 'Um link ou QR code leva os lances direto para o app de quem jogou com você.',
+    subtitle: 'Compartilhe por mensagem ou QR code e os lances chegam direto no app de quem jogou com você.',
     bullets: [
       'Uma gravação, várias de uma vez ou só os clipes que você escolher',
-      'Quem recebe assiste de graça no app, com som e Modo Foco',
-      'O link vale 24 horas; depois, os vídeos saem da nuvem',
+      'Quem recebe assiste na hora e de graça no app, com som e Modo Foco: os clipes tocam enquanto carregam',
+      'O compartilhamento expira em 24 horas; depois, os vídeos saem da nuvem',
       'Denúncia em um toque, e quem recebe não consegue tirar print',
     ],
     card: {
-      label: 'Link com 3 gravações',
+      label: '3 gravações compartilhadas',
       clips: '18 clipes',
-      hours: 'Vence em 24 h',
+      hours: 'Expira em 24 h',
       copy: 'Copiar',
-      send: 'Enviar link',
+      send: 'Enviar',
       pro: 'Compartilhar é do PRO, com login pela Apple ou pelo Google.',
     },
   },
@@ -391,7 +391,7 @@ const ptBR: HomeCopy = {
         `${P.trialDays} dias grátis para testar`,
         'Gravação em 4K e clipes de até 60s',
         'Vídeo em Full HD ou 4K, com som e Modo Foco',
-        'Compartilhe gravações por link ou QR code',
+        'Compartilhe gravações por mensagem ou QR code',
         'Compilação de clipes e Apple Watch',
       ],
     },
@@ -405,7 +405,7 @@ const ptBR: HomeCopy = {
         `${P.trialDays} dias grátis para testar`,
         'Gravação em 4K e clipes de até 60s',
         'Vídeo em Full HD ou 4K, com som e Modo Foco',
-        'Compartilhe gravações por link ou QR code',
+        'Compartilhe gravações por mensagem ou QR code',
         'Compilação de clipes e Apple Watch',
       ],
     },
@@ -416,7 +416,7 @@ const ptBR: HomeCopy = {
     items: [
       {
         q: 'Meus vídeos vão para a nuvem?',
-        a: 'Só se você compartilhar. Gravar não pede cadastro, e os seus lances ficam no seu celular. Quando você cria um link para compartilhar gravações ou clipes, eles ficam na nuvem por 24 horas e depois são apagados. Para compartilhar, você entra com Apple ou Google. Os detalhes estão na Política de Privacidade.',
+        a: 'Só se você compartilhar. Gravar não pede cadastro, e os seus lances ficam no seu celular. Quando você compartilha gravações ou clipes, eles ficam na nuvem por 24 horas e depois são apagados. Para compartilhar, você entra com Apple ou Google. Os detalhes estão na Política de Privacidade.',
       },
       {
         q: 'O app grava o jogo inteiro?',
@@ -436,15 +436,15 @@ const ptBR: HomeCopy = {
       },
       {
         q: 'Tem limite de gravações no plano Grátis?',
-        a: 'Não. Gravações e clipes são ilimitados. O plano muda só a duração do clipe, a gravação em 4K, o que sai do app ao salvar ou enviar, a compilação de clipes, o compartilhamento por link e o Apple Watch.',
+        a: 'Não. Gravações e clipes são ilimitados. O plano muda só a duração do clipe, a gravação em 4K, o que sai do app ao salvar ou enviar, a compilação de clipes, o compartilhamento de gravações e o Apple Watch.',
       },
       {
         q: 'Qual a diferença entre Grátis, Passe e PRO?',
-        a: 'No Grátis, as gravações são ilimitadas, em Full HD, com clipes de até 15 segundos. No app tudo funciona: som, Modo Foco, velocidade, zoom e corte. Ao salvar ou enviar, o vídeo sai em HD, sem som e sem Modo Foco (a velocidade vai no vídeo), e o app avisa isso antes de exportar. O Passe Avulso libera, numa gravação grátis que você já fez, a exportação em Full HD com som e Modo Foco e a compilação dos clipes dela. O PRO libera isso em todas as gravações, e ainda traz gravação em 4K, clipes de até 60 segundos, compilação de clipes, compartilhamento por link e o Apple Watch. Em todos os planos, o clipe salvo leva a marca discreta do Reprize.',
+        a: 'No Grátis, as gravações são ilimitadas, em Full HD, com clipes de até 15 segundos. No app tudo funciona: som, Modo Foco, velocidade, zoom e corte. Ao salvar ou enviar, o vídeo sai em HD, sem som e sem Modo Foco (a velocidade vai no vídeo), e o app avisa isso antes de exportar. O Passe Avulso libera, numa gravação grátis que você já fez, a exportação em Full HD com som e Modo Foco e a compilação dos clipes dela. O PRO libera isso em todas as gravações, e ainda traz gravação em 4K, clipes de até 60 segundos, compilação de clipes, compartilhamento de gravações e o Apple Watch. Em todos os planos, o clipe salvo leva a marca discreta do Reprize.',
       },
       {
-        q: 'Recebi um link. Preciso pagar?',
-        a: 'Para assistir, não: abra o link no celular e os lances aparecem no app do Reprize, com som e Modo Foco. Para salvar ou enviar os clipes, quem não tem o PRO pode liberar 1 gravação recebida de cortesia, entrando com Apple ou Google. O link vale 24 horas.',
+        q: 'Compartilharam uma gravação comigo. Preciso pagar?',
+        a: 'Para assistir, não: abra no celular o que recebeu e os lances aparecem no app do Reprize, em Recebidas, com som e Modo Foco. Os clipes começam a tocar enquanto ainda carregam. Para salvar ou enviar os clipes, quem não tem o PRO pode liberar grátis 1 gravação recebida, entrando com Apple ou Google. O compartilhamento expira em 24 horas.',
       },
       {
         q: 'Como cancelo o PRO?',
@@ -522,7 +522,7 @@ const en: HomeCopy = {
       },
       bluetooth: {
         title: 'Bluetooth remote',
-        body: 'Use the button on a Bluetooth camera or selfie remote.',
+        body: 'Pair a Bluetooth camera or selfie remote and press any button. The app shows whether it is connected and warns you if the connection drops.',
       },
       phone: {
         title: 'Second phone',
@@ -539,11 +539,11 @@ const en: HomeCopy = {
       { title: 'Speed, zoom and rotate', body: 'Speed it up, slow it down and frame the play the way it deserves.' },
       {
         title: 'Focus Mode: Players and Ball',
-        body: 'Players follows the play like a TV broadcast. Ball follows the ball in basketball and beach tennis. Turn it on or off with one tap.',
+        body: 'Players follows the play like a TV broadcast. Ball follows the ball in basketball, beach tennis and tennis. Turn it on or off with one tap.',
       },
       {
-        title: 'Gallery, apps or link',
-        body: 'Save to your gallery, send it to any app, one clip or several at once, or send a link with the whole recording.',
+        title: 'Gallery, apps or sharing',
+        body: 'Save to your gallery, send it to any app, one clip or several at once, or share the whole recording with the people you played with.',
       },
       { title: 'Clip compilations', body: 'Join a recording’s clips into a single video. A PRO feature.' },
     ],
@@ -567,19 +567,19 @@ const en: HomeCopy = {
   share: {
     eyebrow: 'Sharing',
     title: 'The whole game, for the whole crew.',
-    subtitle: 'A link or QR code takes the plays straight to the app of the people you played with.',
+    subtitle: 'Share by message or QR code and the plays land straight in the app of the people you played with.',
     bullets: [
       'One recording, several at once or only the clips you pick',
-      'Whoever gets it watches for free in the app, with sound and Focus Mode',
-      'The link lasts 24 hours; then the videos leave the cloud',
+      'Whoever gets it watches right away and for free in the app, with sound and Focus Mode: clips play while they load',
+      'The share expires in 24 hours; then the videos leave the cloud',
       'One-tap reporting, and received recordings can’t be screenshotted',
     ],
     card: {
-      label: 'Link with 3 recordings',
+      label: '3 shared recordings',
       clips: '18 clips',
       hours: 'Expires in 24 h',
       copy: 'Copy',
-      send: 'Send link',
+      send: 'Send',
       pro: 'Sharing is a PRO feature, with Apple or Google sign-in.',
     },
   },
@@ -735,7 +735,7 @@ const en: HomeCopy = {
         `${PU.trialDays}-day free trial`,
         '4K recording and clips up to 60s',
         'Full HD or 4K video, with sound and Focus Mode',
-        'Share recordings by link or QR code',
+        'Share recordings by message or QR code',
         'Clip compilations and Apple Watch',
       ],
     },
@@ -749,7 +749,7 @@ const en: HomeCopy = {
         `${PU.trialDays}-day free trial`,
         '4K recording and clips up to 60s',
         'Full HD or 4K video, with sound and Focus Mode',
-        'Share recordings by link or QR code',
+        'Share recordings by message or QR code',
         'Clip compilations and Apple Watch',
       ],
     },
@@ -760,7 +760,7 @@ const en: HomeCopy = {
     items: [
       {
         q: 'Do my videos go to the cloud?',
-        a: 'Only if you share. Recording needs no sign-up, and your plays stay on your phone. When you create a link to share recordings or clips, they stay in the cloud for 24 hours and are then deleted. To share, you sign in with Apple or Google. Details are in the Privacy Policy.',
+        a: 'Only if you share. Recording needs no sign-up, and your plays stay on your phone. When you share recordings or clips, they stay in the cloud for 24 hours and are then deleted. To share, you sign in with Apple or Google. Details are in the Privacy Policy.',
       },
       {
         q: 'Does the app record the whole game?',
@@ -780,15 +780,15 @@ const en: HomeCopy = {
       },
       {
         q: 'Is there a limit on recordings on the Free plan?',
-        a: 'No. Recordings and clips are unlimited. The plan only changes the clip length, 4K recording, what leaves the app when you save or send, compiling clips, sharing by link and the Apple Watch.',
+        a: 'No. Recordings and clips are unlimited. The plan only changes the clip length, 4K recording, what leaves the app when you save or send, compiling clips, sharing recordings and the Apple Watch.',
       },
       {
         q: 'What is the difference between Free, Pass and PRO?',
-        a: 'On Free, recordings are unlimited, in Full HD, with clips up to 15 seconds. Everything works in the app: sound, Focus Mode, speed, zoom and trim. When you save or send, the video comes out in HD, with no sound and no Focus Mode (the speed you chose is kept), and the app tells you so before exporting. The Single Pass unlocks, on a free recording you already made, Full HD export with sound and Focus Mode and compiling its clips. PRO unlocks that on every recording, and adds 4K recording, clips up to 60 seconds, compiling clips, sharing by link and the Apple Watch. On every plan, the saved clip carries the discreet Reprize mark.',
+        a: 'On Free, recordings are unlimited, in Full HD, with clips up to 15 seconds. Everything works in the app: sound, Focus Mode, speed, zoom and trim. When you save or send, the video comes out in HD, with no sound and no Focus Mode (the speed you chose is kept), and the app tells you so before exporting. The Single Pass unlocks, on a free recording you already made, Full HD export with sound and Focus Mode and compiling its clips. PRO unlocks that on every recording, and adds 4K recording, clips up to 60 seconds, compiling clips, sharing recordings and the Apple Watch. On every plan, the saved clip carries the discreet Reprize mark.',
       },
       {
-        q: 'Someone sent me a link. Do I have to pay?',
-        a: 'Not to watch: open the link on your phone and the plays show up in the Reprize app, with sound and Focus Mode. To save or send the clips without PRO, you can unlock 1 received recording as a courtesy by signing in with Apple or Google. The link lasts 24 hours.',
+        q: 'Someone shared a recording with me. Do I have to pay?',
+        a: 'Not to watch: open what you received on your phone and the plays show up in the Reprize app, under Received, with sound and Focus Mode. Clips start playing while they are still loading. To save or send the clips without PRO, you can unlock 1 received recording for free by signing in with Apple or Google. The share expires in 24 hours.',
       },
       {
         q: 'How do I cancel PRO?',

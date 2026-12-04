@@ -1,5 +1,5 @@
 /**
- * What a shared link shows, from the public Supabase function `share-page` (Lance repo:
+ * What a shared link shows, from the public Supabase function `share-page` (app repo:
  * docs/superpowers/specs/2026-11-16-recording-sharing-design.md §7). The clips themselves never reach the web.
  */
 export type ActiveShare = {
@@ -11,7 +11,7 @@ export type ActiveShare = {
   expiresAt: string;
   cover: { video: string; image: string } | null;
   /**
-   * A group link (Lance repo: docs/superpowers/specs/2026-11-22-multi-recording-share-design.md §7): its recordings in
+   * A group link (app repo: docs/superpowers/specs/2026-11-22-multi-recording-share-design.md §7): its recordings in
    * the sender's order, by title (null when the sender left it unnamed) and clip count. `clips` is all of them together.
    */
   recordings?: { title: string | null; clips: number }[];
