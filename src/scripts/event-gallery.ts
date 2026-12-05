@@ -272,7 +272,7 @@ export function startEventPage() {
     const meta = [courtOf(g), plural(g.clips.length, 'clipe', 'clipes')].filter(Boolean).join(' · ');
     const teams = (g.teams ?? []).map((t) => t.trim()).filter(Boolean);
     const side = (t: string, i: number) =>
-      `<div class="board-team${i ? ' is-b' : ''}"><span class="board-badge" aria-hidden="true">${esc(initials(t))}</span><span class="board-name">${esc(t)}</span></div>`;
+      `<div class="board-team${i ? ' is-b' : ''}"><span class="board-badge" aria-hidden="true">${esc(initials(t))}</span><span class="board-name${t.length > 22 ? ' is-longer' : t.length > 12 ? ' is-long' : ''}">${esc(t)}</span></div>`;
     article = document.createElement('article');
     article.className = 'mb-10';
     article.dataset.game = g.id;

@@ -705,7 +705,8 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: 1.5rem;
-    margin: 0;
+    max-width: 64rem;
+    margin: 0 auto;
     font: inherit;
     text-transform: none;
   }
@@ -725,7 +726,16 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     text-transform: uppercase;
     font-size: 2.25rem;
     line-height: 1;
-    overflow-wrap: anywhere;
+    /* Long names wrap between words, never inside one, and get a smaller size (is-long, is-longer). */
+    overflow-wrap: break-word;
+    hyphens: none;
+    text-wrap: balance;
+  }
+  .board-name.is-long {
+    font-size: 1.75rem;
+  }
+  .board-name.is-longer {
+    font-size: 1.375rem;
   }
   .board-team:not(.is-b) .board-name {
     order: -1;
@@ -786,25 +796,6 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
   .board-buy {
     flex: none;
   }
-  /* Wide screens: 3 columns, the scoreboard in the middle one, so "Jogo inteiro" never pulls it off center. */
-  @media (min-width: 1024px) {
-    .board {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 38rem) minmax(0, 1fr);
-    }
-    .board-match,
-    .board-solo {
-      grid-column: 2;
-    }
-    .board-solo {
-      align-items: center;
-      text-align: center;
-    }
-    .board-buy {
-      grid-column: 3;
-      justify-self: end;
-    }
-  }
   @media (max-width: 767px) {
     .board {
       flex-direction: column;
@@ -813,6 +804,10 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     }
     .board-match {
       gap: 0.75rem;
+      align-items: start;
+    }
+    .board-mid {
+      align-self: center;
     }
     .board-team,
     .board-team.is-b {
@@ -828,6 +823,10 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     .board-team:not(.is-b) .board-name {
       font-size: 1.375rem;
       text-align: center;
+    }
+    .board-name.is-long,
+    .board-name.is-longer {
+      font-size: 1.125rem;
     }
     .board-meta {
       white-space: normal;

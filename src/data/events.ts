@@ -84,6 +84,8 @@ export type GalleryGame = {
   teams: string[];
   price_game_cents: number | null;
   position: number;
+  /** Another camera of a game (filmed by a second phone): its clips are shown in that game. */
+  joined_to?: string | null;
 };
 /** A clip in the event's index: enough to order, count and price it (light: every clip of the event is listed). */
 export type GalleryClip = {
@@ -92,7 +94,43 @@ export type GalleryClip = {
   position: number;
   duration_ms: number | null;
   format: string;
+  /** When the play happened: a game's cameras are shown in this order. */
+  taken_at?: string | null;
 };
+
+/**
+ * A game filmed by several phones is one game on the site: the clips of the games joined to it (its other cameras)
+ * join its own, in the order the plays happened (clips without a time keep their order, after the timed ones).
+ */
+export function foldCameras(games: GalleryGame[], clips: GalleryClip[]): (GalleryGame & { clips: GalleryClip[] })[] {
+  const ids = new Set(games.map((g) => g.id));
+  const mainOf = (g: GalleryGame) => (g.joined_to && ids.has(g.joined_to) ? g.joined_to : g.id);
+  const byId = new Map(games.map((g) => [g.id, g]));
+  const own = new Map<string, GalleryClip[]>();
+  for (const c of clips) {
+    const g = byId.get(c.game_id);
+    if (!g) continue;
+    const main = mainOf(g);
+    const list = own.get(main) ?? [];
+    list.push({ ...c, game_id: main });
+    own.set(main, list);
+  }
+  return games
+    .filter((g) => mainOf(g) === g.id)
+    .map((g) => {
+      const list = own.get(g.id) ?? [];
+      const cameras = games.some((o) => o.joined_to === g.id);
+      if (cameras) {
+        const at = (c: GalleryClip) => (c.taken_at ? Date.parse(c.taken_at) : NaN);
+        list.sort((a, b) => {
+          const x = at(a), y = at(b);
+          if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) === Number.isNaN(y) ? 0 : Number.isNaN(x) ? 1 : -1;
+          return x - y;
+        });
+      }
+      return { ...g, clips: list };
+    });
+}
 /** What a clip's card and player show, read a page at a time as the visitor scrolls (media addresses, ready to use). */
 export type ClipMedia = { id: string; cover: string | null; preview: string | null; previewOriginal: string | null };
 
@@ -127,15 +165,18 @@ export async function loadGallery(slug: string): Promise<LoadResult> {
     if (!event) return { state: 'not_found' };
     // Every game and the light index of every clip (ids, order, length): the cart prices whole games, and the search and
     // the rounds filter work on all of them. Pictures and previews come a page at a time.
+    // joined_to and taken_at (a game's cameras) may not be in the database yet: read without them then.
+    const gameCols = 'id,slug,name,round,court,teams,price_game_cents,position';
+    const clipCols = 'id,game_id,position,duration_ms,format';
     const [games, clips] = await Promise.all([
-      get<GalleryGame[]>(
-        `event_games?event_id=eq.${event.id}&select=id,slug,name,round,court,teams,price_game_cents,position&order=position,name`,
+      get<GalleryGame[]>(`event_games?event_id=eq.${event.id}&select=${gameCols},joined_to&order=position,name`).catch(() =>
+        get<GalleryGame[]>(`event_games?event_id=eq.${event.id}&select=${gameCols}&order=position,name`),
       ),
-      get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=id,game_id,position,duration_ms,format&order=position`),
+      get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=${clipCols},taken_at&order=position`).catch(() =>
+        get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=${clipCols}&order=position`),
+      ),
     ]);
-    const shown = games
-      .map((g) => ({ ...g, clips: clips.filter((c) => c.game_id === g.id) }))
-      .filter((g) => g.clips.length > 0);
+    const shown = foldCameras(games, clips).filter((g) => g.clips.length > 0);
     const first = shown.flatMap((g) => g.clips.map((c) => c.id)).slice(0, CLIP_PAGE);
     const media = (await clipMedia(event.id, first)) ?? [];
     const selling =
