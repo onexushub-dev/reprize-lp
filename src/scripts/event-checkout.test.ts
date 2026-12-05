@@ -10,17 +10,14 @@ import {
   WAIT_LIMIT_MS,
   afterPoll,
   checkoutFailure,
-  isCode,
   isOrderAnswer,
   linkOnClose,
-  orderKey,
-  parseStored,
   resumeAction,
-  storedValue,
   readOpened,
   viewParts,
   waitText,
 } from './event-checkout.ts';
+import { isCode, parseStored } from './buyer-store.ts';
 import type { OrderAnswer } from './order-view.ts';
 
 test('timing: polls every 2 s, Pix hint after 15 s, gives up after 10 min, retries for 2 min', () => {
@@ -30,8 +27,7 @@ test('timing: polls every 2 s, Pix hint after 15 s, gives up after 10 min, retri
   assert.equal(RETRY_LIMIT_MS, 120_000);
 });
 
-test('the order code is kept per event', () => {
-  assert.equal(orderKey('ev-1'), 'reprize-order-ev-1');
+test('the order code is 22 letters or digits', () => {
   assert.ok(isCode('0123456789abcdefghijKL'));
   assert.ok(!isCode('0123456789abcdefghijK'));
   assert.ok(!isCode('0123456789abcdefghij-L'));
@@ -118,12 +114,12 @@ test('poll schedule: network errors are skipped, still bounded by the limit', ()
 });
 
 test('poll schedule: paid shows the clips, the other states end the wait and drop the code', () => {
-  const paid: OrderAnswer = { state: 'paid', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z', items: [] };
+  const paid: OrderAnswer = { state: 'paid', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z', email: 'a@b.c', items: [] };
   assert.deepEqual(afterPoll(paid, 0, WAIT_LIMIT_MS, PIX_HINT_AFTER_MS), { kind: 'paid', answer: paid });
   for (const state of ['expired', 'refunded', 'not_found'] as const) {
     assert.deepEqual(afterPoll({ state }, 0, WAIT_LIMIT_MS, PIX_HINT_AFTER_MS), { kind: 'over', answer: { state } });
   }
-  const ended = { state: 'ended', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z' } as const;
+  const ended = { state: 'ended', email: 'a@b.c', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z' } as const;
   assert.equal(afterPoll(ended, 0, WAIT_LIMIT_MS, PIX_HINT_AFTER_MS).kind, 'over');
 });
 
@@ -131,8 +127,8 @@ test('the kept order: code and whether the payment was sent; a plain code from b
   const code = '0123456789abcdefghijKL';
   assert.equal(parseStored(null), null);
   assert.deepEqual(parseStored(code), { code, submitted: false });
-  assert.deepEqual(parseStored(storedValue({ code, submitted: true })), { code, submitted: true });
-  assert.deepEqual(parseStored(storedValue({ code, submitted: false })), { code, submitted: false });
+  assert.deepEqual(parseStored(JSON.stringify({ code, submitted: true })), { code, submitted: true });
+  assert.deepEqual(parseStored(JSON.stringify({ code, submitted: false })), { code, submitted: false });
   assert.deepEqual(parseStored(JSON.stringify({ code, submitted: 'yes' })), { code, submitted: false });
   assert.equal(parseStored(JSON.stringify({ code: 'short', submitted: true })), null);
   assert.equal(parseStored('{not json'), null);
@@ -143,7 +139,7 @@ test('resume: pending opens the wait only when the payment was sent', () => {
   const pending: OrderAnswer = { state: 'pending' };
   assert.equal(resumeAction(pending, true), 'panel');
   assert.equal(resumeAction(pending, false), 'link');
-  const paid: OrderAnswer = { state: 'paid', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z', items: [] };
+  const paid: OrderAnswer = { state: 'paid', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z', email: 'a@b.c', items: [] };
   assert.equal(resumeAction(paid, false), 'paid');
   assert.equal(resumeAction(paid, true), 'paid');
   for (const state of ['expired', 'refunded', 'not_found'] as const) {

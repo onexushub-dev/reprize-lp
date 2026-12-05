@@ -3,12 +3,13 @@
 // textContent and attributes, never with innerHTML.
 
 // Copy of the backend's OrderAnswer (supabase/functions/order/view.ts).
-export type OrderFile = { label: string; original: string | null; focus: string | null; removed: boolean };
+export type OrderFile = { label: string; original: string | null; focus: string | null; removed: boolean; cover: string | null };
 export type OrderAnswer =
   | { state: 'not_found' | 'pending' | 'expired' | 'refunded' }
-  | { state: 'ended'; event: { name: string; slug: string }; downloadUntil: string }
+  | { state: 'ended'; email: string; event: { name: string; slug: string }; downloadUntil: string }
   | {
       state: 'paid';
+      email: string;
       event: { name: string; slug: string };
       downloadUntil: string;
       items: { label: string; files: OrderFile[] }[];
