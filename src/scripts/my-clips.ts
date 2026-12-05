@@ -1,13 +1,14 @@
 /**
- * Meus clipes (/my-clips): the orders this browser keeps in the buyer store, grouped by event, each a <details> that
- * asks /api/orders/<code> for its downloads when opened. The order code is the key to the downloads: it stays in the
+ * Meus clipes (/my-clips): the orders this browser keeps in the buyer store, in one list with no per-event headings
+ * (each row names its event). Orders of the same event sit next to each other, the events in the order of their
+ * newest purchase and each event's orders newest first. Each row is a <details> that asks /api/orders/<code> for its
+ * downloads when opened. The order code is the key to the downloads: it stays in the
  * buyer store and in those requests, never in this page's address, a log or a data attribute. Everything from the
  * store or the server goes into the DOM with textContent and attributes, never innerHTML.
  *
  * What each row says (labels, dates, which one starts open) is pure and tested in my-clips-model.test.ts.
  */
-import { applyAnswer, groupByEvent, loadBuyer, maskEmail, saveBuyer, signOut, type BuyerOrder } from './buyer-store.ts';
-import { isOrderAnswer } from './event-checkout.ts';
+import { applyAnswer, groupByEvent, loadBuyer, maskEmail, saveBuyer, serverAnswer, signOut, type BuyerOrder } from './buyer-store.ts';
 import { MY_CLIPS_COPY, openOrderCode, pendingCodes, rowModel, type Row } from './my-clips-model.ts';
 import { renderOrder, type OrderAnswer } from './order-view.ts';
 
@@ -19,6 +20,11 @@ const answers = new Map<string, { answer: OrderAnswer; at: number }>();
 const inFlight = new Map<string, Promise<OrderAnswer | null>>();
 /** Orders the visitor has open, kept across re-renders of the list. */
 const openCodes = new Set<string>();
+/**
+ * Bumped by "Sair": an answer that arrives after it belongs to the signed-out buyer and must neither be stored (it
+ * would write the e-mail and the order back) nor drawn.
+ */
+let generation = 0;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -46,26 +52,35 @@ const chevron = () => icon([['path', { d: 'm9 6 6 6-6 6' }]], 'text-muted size-5
 function fetchAnswer(code: string): Promise<OrderAnswer | null> {
   let request = inFlight.get(code);
   if (!request) {
-    request = askServer(code).finally(() => inFlight.delete(code));
+    const mine: Promise<OrderAnswer | null> = askServer(code).finally(() => {
+      if (inFlight.get(code) === mine) inFlight.delete(code);
+    });
+    request = mine;
     inFlight.set(code, request);
   }
   return request;
 }
 
 async function askServer(code: string): Promise<OrderAnswer | null> {
+  const asked = generation;
   try {
     const response = await fetch(`/api/orders/${encodeURIComponent(code)}`, { cache: 'no-store' });
-    const body: unknown = await response.json().catch(() => null);
-    if (!isOrderAnswer(body)) return null;
-    answers.set(code, { answer: body, at: Date.now() });
+    // Only what the server said about the order: a rate limit or an error is "could not ask", never not_found.
+    const body = serverAnswer(response.status, await response.json().catch(() => null));
+    if (!body) return null;
+    if (asked === generation) answers.set(code, { answer: body, at: Date.now() });
     return body;
   } catch {
     return null;
   }
 }
 
-/** Folds the answer into the store; the order as stored now, or null when the answer removed it (expired). */
-function remember(code: string, answer: OrderAnswer): BuyerOrder | null {
+/**
+ * Folds the answer into the store; the order as stored now, or null when the answer removed it (expired). Does
+ * nothing (null) when the buyer signed out since `asked`.
+ */
+function remember(code: string, answer: OrderAnswer, asked: number): BuyerOrder | null {
+  if (asked !== generation) return null;
   const buyer = applyAnswer(loadBuyer(), code, answer, {}, new Date());
   saveBuyer(buyer);
   return buyer.orders.find((o) => o.code === code) ?? null;
@@ -115,8 +130,11 @@ function orderRow(order: BuyerOrder): HTMLDetailsElement {
     if (kept && Date.now() - kept.at < REUSE_MS) return show(kept.answer);
     busy = true;
     if (!body.childElementCount) body.replaceChildren(el('div', 'skeleton h-24 rounded-2xl'));
+    const asked = generation;
     const answer = await fetchAnswer(order.code);
     busy = false;
+    // Signed out meanwhile: this row is gone from the page and the order from the store.
+    if (asked !== generation) return;
     if (!answer) {
       body.replaceChildren(el('p', 'text-muted text-[15px] leading-6', MY_CLIPS_COPY.loadFailed));
       shownAt = 0;
@@ -124,7 +142,7 @@ function orderRow(order: BuyerOrder): HTMLDetailsElement {
     }
     show(answer);
     // The row follows what the server said; an order it no longer knows (expired) reads Expirado until the next visit.
-    const stored = remember(order.code, answer);
+    const stored = remember(order.code, answer, asked);
     fillSummary(summary, rowModel(stored ?? { ...order, state: 'ended' }, new Date()));
   };
   const onOpen = () => {
@@ -146,7 +164,8 @@ function orderRow(order: BuyerOrder): HTMLDetailsElement {
   return details;
 }
 
-function render(root: HTMLElement): void {
+function render(root: HTMLElement, asked = generation): void {
+  if (asked !== generation) return;
   const buyer = loadBuyer();
   const nodes: HTMLElement[] = [];
   if (buyer.email) {
@@ -158,8 +177,10 @@ function render(root: HTMLElement): void {
     );
     out.type = 'button';
     out.addEventListener('click', () => {
+      generation += 1;
       signOut();
       answers.clear();
+      inFlight.clear();
       openCodes.clear();
       document.querySelectorAll<HTMLElement>('[data-my-clips-dot]').forEach((dot) => (dot.hidden = true));
       render(root);
@@ -182,15 +203,16 @@ function render(root: HTMLElement): void {
 
 /** Asks again about every order still waiting for payment: a finished one turns Pago, an abandoned one goes away. */
 async function refreshPending(root: HTMLElement): Promise<void> {
+  const asked = generation;
   const results = await Promise.all(
     pendingCodes(loadBuyer().orders).map(async (code) => {
       const answer = await fetchAnswer(code);
-      if (!answer || answer.state === 'pending') return false;
-      remember(code, answer);
+      if (!answer || answer.state === 'pending' || asked !== generation) return false;
+      remember(code, answer, asked);
       return true;
     }),
   );
-  if (results.some(Boolean)) render(root);
+  if (results.some(Boolean)) render(root, asked);
 }
 
 export function startMyClips(root: HTMLElement): void {
