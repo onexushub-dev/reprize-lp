@@ -106,14 +106,14 @@ function downloadLink(action: FileAction): HTMLAnchorElement {
   const link = el(
     'a',
     focus
-      ? 'bg-amber text-ink flex min-h-[52px] cursor-pointer items-center gap-3 rounded-2xl px-4 transition-[filter] hover:brightness-110'
-      : 'border-line hover:border-amber flex min-h-[52px] cursor-pointer items-center gap-3 rounded-2xl border px-4 transition-colors',
+      ? 'bg-amber text-ink flex min-h-[52px] cursor-pointer items-center gap-3 rounded-2xl px-4 py-2.5 transition-[filter] hover:brightness-110'
+      : 'border-line hover:border-amber flex min-h-[52px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2.5 transition-colors',
   );
   link.href = action.href;
   link.setAttribute('download', '');
   link.rel = 'noopener noreferrer';
   const text = el('span', 'flex flex-col text-left leading-tight');
-  text.append(el('span', 'text-[15px] font-extrabold', action.title), el('span', `${focus ? 'text-ink/75' : 'text-muted'} text-xs font-semibold`, action.caption));
+  text.append(el('span', 'text-[15px] font-extrabold', action.title), el('span', `${focus ? 'text-ink/75' : 'text-muted'} text-sm font-semibold`, action.caption));
   link.append(icon('download', 'size-5 shrink-0', '2.2'), text);
   return link;
 }
