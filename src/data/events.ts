@@ -335,3 +335,50 @@ export async function searchAthletes(query: string): Promise<AthleteHit[] | null
     return null;
   }
 }
+
+/**
+ * Where the Edge Functions (checkout and order) live, with the publishable key. GALLERY_FUNCTIONS_BASE, else
+ * SHARE_API_BASE (same project), else the REST base with /rest/v1 turned into /functions/v1, else the development project.
+ */
+export function functionsBase(): { base: string; key: string } {
+  const env = import.meta.env;
+  const { rest, key } = backend();
+  const base =
+    env.GALLERY_FUNCTIONS_BASE ||
+    env.SHARE_API_BASE ||
+    (env.GALLERY_REST_BASE ? String(env.GALLERY_REST_BASE).replace(/\/rest\/v1\/?$/, '/functions/v1') : '') ||
+    rest.replace(/\/rest\/v1\/?$/, '/functions/v1');
+  return { base: String(base).replace(/\/$/, ''), key };
+}
+
+export type FunctionAnswer = { status: number; body: unknown };
+
+async function callFunction(name: string, payload: unknown): Promise<FunctionAnswer> {
+  const { base, key } = functionsBase();
+  try {
+    const response = await fetch(`${base}/${name}`, {
+      method: 'POST',
+      headers: { apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { status: 502, body: { error: 'server' } };
+    }
+    return { status: response.status, body };
+  } catch {
+    return { status: 502, body: { error: 'server' } };
+  }
+}
+
+/** Opens a checkout session for the cart (function `event-checkout`): its status and JSON as they are. */
+export function createCheckout(body: unknown): Promise<FunctionAnswer> {
+  return callFunction('event-checkout', body);
+}
+
+/** An order's state by its code (function `order`). The code is never logged. */
+export function loadOrder(code: string): Promise<FunctionAnswer> {
+  return callFunction('order', { code });
+}
