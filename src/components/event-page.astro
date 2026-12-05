@@ -479,6 +479,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                       <button type="button" role="radio" aria-checked="true" data-v-mode="focus">Modo Foco: Bola</button>
                       <button type="button" role="radio" aria-checked="false" data-v-mode="original">Original</button>
                     </div>
+                    <p class="viewer-quality">Esta é só uma prévia.<br />Você recebe os arquivos em alta qualidade.</p>
                     <p class="viewer-mute">
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></svg>
                       Som original da gravação após a compra
@@ -557,7 +558,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                         </button>
                       </div>
                       <ul class="text-muted mt-3 list-disc pl-5 text-sm leading-7">
-                        <li>A prévia tem a marca do Reprize. Os arquivos que você compra vêm sem ela.</li>
+                        <li>A prévia do site tem qualidade reduzida, para carregar rápido, e a marca do Reprize. Os arquivos que você compra vêm em alta qualidade e sem a marca.</li>
                         <li>Os arquivos vêm com o som original da gravação.</li>
                         <li>O link chega por e-mail logo depois do pagamento e abre no app Reprize.</li>
                       </ul>
@@ -1091,6 +1092,23 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     z-index: 2;
   }
 
+  /* 2026-12-05: the previews are lighter (2 Mbps) so the Studio publishes fast; the buyer is told the files are better. */
+  .viewer-quality {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 6rem;
+    z-index: 2;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.75rem;
+    background: rgba(10, 10, 10, 0.72);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.4;
+    pointer-events: none;
+  }
+
   .viewer-modes > button {
     position: relative;
     z-index: 1;
@@ -1520,6 +1538,11 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
 
     .viewer-modes {
       top: 1rem;
+    }
+
+    .viewer-quality {
+      left: 1rem;
+      bottom: 6.75rem;
     }
 
     .viewer-controls {
