@@ -16,8 +16,9 @@ import {
   readOpened,
   viewParts,
   waitText,
+  keepPending,
 } from './event-checkout.ts';
-import { isCode, parseStored } from './buyer-store.ts';
+import { isCode, parseStored, type Buyer } from './buyer-store.ts';
 import type { OrderAnswer } from './order-view.ts';
 
 test('timing: polls every 2 s, Pix hint after 15 s, gives up after 10 min, retries for 2 min', () => {
@@ -146,7 +147,7 @@ test('resume: pending opens the wait only when the payment was sent', () => {
     assert.equal(resumeAction({ state }, true), 'forget');
     assert.equal(resumeAction({ state }, false), 'forget');
   }
-  assert.equal(resumeAction({ state: 'ended', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z' }, true), 'forget');
+  assert.equal(resumeAction({ state: 'ended', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z', email: 'a@b.c' }, true), 'forget');
 });
 
 test('panel views: Stripe\'s form stays during the wait after its "done", and goes once the order shows', () => {
@@ -161,4 +162,18 @@ test('closing the panel with an open order keeps the cart\'s way back', () => {
   assert.equal(linkOnClose(true, 'pending'), 'pending');
   assert.equal(linkOnClose(true, 'paid'), 'paid');
   assert.equal(linkOnClose(false, null), null);
+});
+
+test('keepPending never takes a paid order back to pending', () => {
+  const code = 'A'.repeat(22);
+  const now = new Date('2026-12-05T12:00:00Z');
+  const base = { eventId: 'ev', eventSlug: 'e', eventName: 'E', submitted: true };
+  const paid: Buyer = {
+    email: null,
+    orders: [{ code, eventId: 'ev', eventSlug: 'e', eventName: 'E', state: 'paid', downloadUntil: null, clipCount: 1, submitted: false, savedAt: now.toISOString() }],
+  };
+  assert.equal(keepPending(paid, code, base, now), paid);
+  const fresh = keepPending({ email: null, orders: [] }, code, base, now);
+  assert.equal(fresh.orders[0]?.state, 'pending');
+  assert.equal(keepPending(fresh, code, { ...base, submitted: false }, now).orders[0]?.submitted, false);
 });

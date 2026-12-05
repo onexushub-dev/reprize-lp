@@ -13,7 +13,7 @@
 import type { StripeEmbeddedCheckout } from '@stripe/stripe-js';
 
 import { money } from '../data/pricing.ts';
-import { applyAnswer, isCode, loadBuyer, orderForEvent, removeOrder, saveBuyer } from './buyer-store.ts';
+import { applyAnswer, isCode, type Buyer, type BuyerOrder, loadBuyer, orderForEvent, removeOrder, saveBuyer } from './buyer-store.ts';
 import { renderOrder, type OrderAnswer } from './order-view.ts';
 
 // ---- Pure ---------------------------------------------------------------------------------------------------------
@@ -137,6 +137,8 @@ export function linkOnClose(hasOrder: boolean, link: 'paid' | 'pending' | null):
 export interface CheckoutHooks {
   /** The event's slug, for the "Ver o evento" link of an expired order. */
   eventSlug?: string;
+  /** The event's name, kept with the order for "Meus clipes". */
+  eventName?: string;
   /** The order is paid: empty the cart. */
   onPaid?(): void;
   /** The "Ver meus clipes" link in the cart area appeared or went away. */
@@ -184,9 +186,23 @@ function readStored(eventId: string): { code: string; submitted: boolean } | nul
   const order = orderForEvent(loadBuyer(), eventId);
   return order ? { code: order.code, submitted: order.submitted } : null;
 }
+/**
+ * Notes an order as waiting for payment. An order already stored as paid (or any other known state) is never taken
+ * back to pending: only its `submitted` flag may change.
+ */
+export function keepPending(
+  buyer: Buyer,
+  code: string,
+  base: Partial<Pick<BuyerOrder, 'eventId' | 'eventSlug' | 'eventName' | 'submitted'>>,
+  now: Date,
+): Buyer {
+  const existing = buyer.orders.find((o) => o.code === code);
+  if (existing && existing.state !== 'pending') return buyer;
+  return applyAnswer(buyer, code, { state: 'pending' }, base, now);
+}
 function keepCode(eventId: string, code: string, submitted: boolean) {
-  const base = { eventId, eventSlug: hooks.eventSlug ?? '', eventName: '', submitted };
-  saveBuyer(applyAnswer(loadBuyer(), code, { state: 'pending' }, base, new Date()));
+  const base = { eventId, eventSlug: hooks.eventSlug ?? '', eventName: hooks.eventName ?? '', submitted };
+  saveBuyer(keepPending(loadBuyer(), code, base, new Date()));
 }
 function dropCode(eventId: string) {
   const buyer = loadBuyer();
@@ -198,7 +214,13 @@ async function fetchOrder(code: string): Promise<OrderAnswer | null> {
   try {
     const response = await fetch(`/api/orders/${encodeURIComponent(code)}`, { cache: 'no-store' });
     const body: unknown = await response.json().catch(() => null);
-    return isOrderAnswer(body) ? body : null;
+    if (!isOrderAnswer(body)) return null;
+    // What the server says goes into the buyer store (a pending answer says nothing new).
+    if (body.state !== 'pending') {
+      const base = { eventSlug: hooks.eventSlug ?? '', eventName: hooks.eventName ?? '' };
+      saveBuyer(applyAnswer(loadBuyer(), code, body, base, new Date()));
+    }
+    return body;
   } catch {
     return null;
   }
@@ -253,13 +275,14 @@ function landed(p: Panel, step: Exclude<Step, { kind: 'wait' } | { kind: 'ask' }
   // Paid or over: Stripe's form (and a Pix code in it) is no longer needed.
   destroyEmbedded();
   show(p, 'order');
-  renderOrder(p.order, step.answer, { eventSlug: hooks.eventSlug });
+  // Only the wait that saw the payment shows "Pagamento confirmado"; a later look is the plain order.
+  const justPaid = step.kind === 'paid' && linkState !== 'paid';
+  renderOrder(p.order, step.answer, { eventSlug: hooks.eventSlug, justPaid });
   if (step.kind === 'paid') {
     // The receipt's address, to come back to the downloads from another device.
     p.page.href = `/orders/${code}`;
     p.page.hidden = false;
     // Only the wait that saw the payment empties the cart: a later look must not take a new cart away.
-    const justPaid = linkState !== 'paid';
     showOrderLink('paid');
     if (justPaid) hooks.onPaid?.();
   } else {
@@ -342,7 +365,7 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
   const key = publishableKey();
   // No key yet (or no panel): the purchase is not open, as before the checkout existed.
   if (!p || !key) return SOON;
-  hooks = { eventSlug: a.eventSlug ?? hooks.eventSlug, onPaid: a.onPaid, onChange: a.onChange ?? hooks.onChange };
+  hooks = { eventSlug: a.eventSlug ?? hooks.eventSlug, eventName: a.eventName ?? hooks.eventName, onPaid: a.onPaid, onChange: a.onChange ?? hooks.onChange };
   wire(p);
 
   let status: number;
