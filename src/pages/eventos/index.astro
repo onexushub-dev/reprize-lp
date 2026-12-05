@@ -20,7 +20,7 @@ const nothingAtAll = page !== null && total === 0 && !filters.q && !filters.spor
 const query = filters.q;
 const sports = Object.keys(sportLabel) as GalleryEvent['sport'][];
 const dates = [
-  ['', 'Qualquer data'],
+  ['', 'Data'],
   ['proximos', 'Próximos'],
   ['7', 'Últimos 7 dias'],
   ['30', 'Últimos 30 dias'],
@@ -46,8 +46,7 @@ const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR'
   noindex
 >
   <section class="bg-amber relative px-4 pt-14 pb-24 text-center sm:px-6 sm:pt-20 sm:pb-28">
-    <p class="text-xs font-extrabold tracking-[0.2em] text-[#0a0a0a]/70 uppercase sm:text-sm">Clipes de eventos gravados com o Reprize</p>
-    <h1 class="mx-auto mt-3 max-w-4xl text-5xl leading-[0.95] font-extrabold text-[#0a0a0a] sm:text-7xl">Encontre seus clipes</h1>
+    <h1 class="mx-auto max-w-4xl text-5xl leading-[0.95] font-extrabold text-[#0a0a0a] sm:text-7xl">Encontre seus clipes</h1>
   </section>
 
   <div class="bg-ink relative -mt-10 rounded-t-[2rem] sm:-mt-12 sm:rounded-t-[3rem]">
@@ -66,11 +65,11 @@ const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR'
         value={query}
         autocomplete="off"
         enterkeyhint="search"
-        placeholder="Evento, cidade, esporte ou seu nome"
+        placeholder="Evento, cidade ou seu nome"
         class="placeholder:text-muted min-w-0 flex-1 bg-transparent py-3 text-base outline-none"
         data-events-q
       />
-      <button class="bg-amber text-ink flex-none rounded-full px-5 py-3 font-extrabold sm:px-7">Buscar</button>
+      <button class="bg-amber text-ink min-h-11 flex-none rounded-full px-4 py-3 font-extrabold sm:px-7">Buscar</button>
     </form>
   </div>
 
@@ -100,24 +99,21 @@ const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR'
             <span data-count>{count(total)}</span>
             <span class="spinner text-amber hidden size-4" data-list-busy aria-hidden="true"></span>
           </p>
-          <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0 md:pb-0" role="group" aria-label="Filtros">
+          <div class="flex flex-wrap gap-2" role="group" aria-label="Filtros">
             <label class="filter">
-              <span class="text-muted">Data:</span>
               <select data-date aria-label="Data">
                 {dates.map(([v, t]) => <option value={v} selected={filters.when === v}>{t}</option>)}
               </select>
             </label>
             <label class="filter">
-              <span class="text-muted">Estado:</span>
               <select data-uf aria-label="Estado">
-                <option value="">Todos</option>
+                <option value="">Estado</option>
                 {ufs.map((u) => <option value={u} selected={filters.uf === u}>{ufName[u]}</option>)}
               </select>
             </label>
             <label class="filter">
-              <span class="text-muted">Esporte:</span>
               <select data-sport aria-label="Esporte">
-                <option value="">Todos</option>
+                <option value="">Esporte</option>
                 {sports.map((s) => <option value={s} selected={filters.sport === s}>{sportLabel[s]}</option>)}
               </select>
             </label>
@@ -160,8 +156,9 @@ const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR'
     align-items: center;
     gap: 0.35rem;
     border: 1px solid var(--color-line);
+    min-height: 44px;
     border-radius: 999px;
-    padding: 0.5rem 0.9rem;
+    padding: 0 0.9rem;
     font-size: 0.875rem;
     font-weight: 700;
     cursor: pointer;
@@ -176,6 +173,8 @@ const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR'
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb000' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
       no-repeat right center / 1rem;
     padding-right: 1.35rem;
+    /* As wide as the chosen option, not the longest one ("Distrito Federal"): the 3 filters fit on one phone row. */
+    field-sizing: content;
     font-weight: 800;
     color: inherit;
     outline: none;
