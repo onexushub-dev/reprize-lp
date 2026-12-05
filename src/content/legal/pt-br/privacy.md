@@ -63,11 +63,11 @@ Esses dados são usados para confirmar sua compra, liberar as funções pagas, e
 
 Os clipes de eventos podem ser comprados em reprizeapp.com/eventos, **sem conta**. Para isso:
 
-- A **Stripe** (Stripe, Inc. e empresas do seu grupo) processam o pagamento (Pix ou cartão) e recebem o seu **e-mail** e os **dados do pagamento** (como número do cartão, que **não recebemos**, valor e data). A política dela está em [stripe.com/privacy](https://stripe.com/privacy). A Stripe também envia o recibo, com o link do pedido, para o seu e-mail.
+- A **Stripe** (Stripe, Inc. e empresas do seu grupo) processa o pagamento (Pix ou cartão) e recebem o seu **e-mail** e os **dados do pagamento** (como número do cartão, que **não recebemos**, valor e data). A política dela está em [stripe.com/privacy](https://stripe.com/privacy). A Stripe também envia o recibo, com o link do pedido, para o seu e-mail.
 - Guardamos, em cada **pedido**: o **e-mail**, o **valor**, os **clipes comprados**, as **datas** (compra, pagamento e fim do prazo de download) e os **identificadores do pagamento na Stripe**. Guardamos apenas um resumo criptográfico (hash) do código do link do pedido.
 - O **link privado** do pedido (`reprizeapp.com/orders/<código>`) permite baixar os clipes por **7 dias a partir do pagamento**. Quem tem o link tem acesso aos clipes do pedido.
 - Os **arquivos do evento** são apagados **7 dias depois do fim das vendas** do evento. Os **pedidos** continuam registrados, sem os arquivos, para fins contábeis, fiscais e de atendimento.
-- O carrinho fica no seu navegador (armazenamento da sessão), e o código do pedido, no armazenamento local, para você reabrir o pedido. Não usamos cookies.
+- O carrinho fica no seu navegador (armazenamento da sessão), e o código do pedido, no armazenamento local, para você reabrir o pedido. O Reprize não grava cookies para a compra. O formulário de pagamento da Stripe usa cookies próprios, para prevenir fraudes, conforme a política dela.
 
 Usamos esses dados para concluir a venda, liberar o download, enviar o recibo, atender pedidos de suporte e de reembolso e cumprir obrigações fiscais.
 
@@ -119,7 +119,7 @@ Se você escrever para o suporte, trataremos seu **e-mail, nome (se informado) e
 
 ## 8. Site reprizeapp.com
 
-O site **não usa cookies**, nem de publicidade nem de rastreamento. A página de um link compartilhado busca no nosso servidor o que mostrar a cada visita, e o formulário de denúncia segue o item 6. A hospedagem (Vercel Inc.) pode registrar dados técnicos de acesso, como endereço IP, data e hora, páginas acessadas e tipo de navegador, para entregar o site, garantir a segurança e prevenir abusos.
+O site **não usa cookies**, nem de publicidade nem de rastreamento. A exceção é o formulário de pagamento da Stripe, na compra de clipes de eventos, que usa cookies próprios para prevenir fraudes (item 4). A página de um link compartilhado busca no nosso servidor o que mostrar a cada visita, e o formulário de denúncia segue o item 6. A hospedagem (Vercel Inc.) pode registrar dados técnicos de acesso, como endereço IP, data e hora, páginas acessadas e tipo de navegador, para entregar o site, garantir a segurança e prevenir abusos.
 
 Para saber quantas pessoas visitam o site e de onde elas chegam, usamos o **Vercel Web Analytics**, que mede a audiência de forma **anônima e sem cookies**. Ele registra o horário, a página visitada, o site de origem, a localização aproximada (país, estado e cidade), o sistema, o navegador e o tipo de aparelho. Ele não grava nada no seu navegador, não usa o seu endereço IP para identificar você e não acompanha você entre sites: o visitante é identificado por um código gerado a partir da requisição, descartado em até 24 horas. Os dados são usados só em estatísticas agregadas.
 
@@ -133,7 +133,7 @@ A Apple e o Google podem nos fornecer estatísticas agregadas (como downloads, p
 | --- | --- |
 | Fazer o app funcionar no seu aparelho | Execução de contrato |
 | Processar compras e assinaturas, liberar funções pagas | Execução de contrato |
-| Vender clipes de eventos no site, enviar o recibo e liberar o download | Execução de contrato |
+| Vender clipes de eventos no site, enviar o recibo e liberar o download | Execução de contrato e cumprimento de obrigação legal (registros fiscais e contábeis) |
 | Conta, links de compartilhamento, gravações recebidas e cortesia | Execução de contrato |
 | Receber e revisar denúncias, remover conteúdo e suspender contas | Legítimo interesse e cumprimento de obrigação legal |
 | Usar câmera, microfone, fala, fotos, Bluetooth e rede local | Consentimento, dado por você nas permissões do sistema |

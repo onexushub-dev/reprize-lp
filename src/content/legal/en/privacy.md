@@ -63,11 +63,11 @@ This data is used to confirm your purchase, unlock paid features, prevent fraud 
 
 Event clips can be bought at reprizeapp.com/eventos, **without an account**. For that:
 
-- **Stripe** (Stripe, Inc. and its group companies) process the payment (Pix or card) and receive your **email** and the **payment data** (such as the card number, which **we do not receive**, the amount and the date). Its policy is at [stripe.com/privacy](https://stripe.com/privacy). Stripe also sends the receipt, with the order link, to your email.
+- **Stripe** (Stripe, Inc. and its group companies) processes the payment (Pix or card) and receive your **email** and the **payment data** (such as the card number, which **we do not receive**, the amount and the date). Its policy is at [stripe.com/privacy](https://stripe.com/privacy). Stripe also sends the receipt, with the order link, to your email.
 - For each **order** we keep: the **email**, the **amount**, the **clips bought**, the **dates** (purchase, payment and end of the download window) and the **Stripe payment identifiers**. We keep only a cryptographic hash of the order link's code.
 - The order's **private link** (`reprizeapp.com/orders/<code>`) lets you download the clips for **7 days from the payment**. Anyone with the link can access the order's clips.
 - The **event's files** are deleted **7 days after the event's sales end**. **Orders** remain on record, without the files, for accounting, tax and support purposes.
-- The cart stays in your browser (session storage), and the order code in local storage, so you can reopen the order. We do not use cookies.
+- The cart stays in your browser (session storage), and the order code in local storage, so you can reopen the order. Reprize sets no cookies for the purchase. Stripe's payment form uses its own cookies, to prevent fraud, as its policy describes.
 
 We use this data to complete the sale, enable the download, send the receipt, handle support and refund requests, and meet tax obligations.
 
@@ -119,7 +119,7 @@ If you write to support, we process your **email address, name (if provided) and
 
 ## 8. The reprizeapp.com website
 
-The website **does not use cookies**, whether for advertising or tracking. The page of a shared link asks our server what to show on each visit, and the report form follows section 6. The hosting provider (Vercel Inc.) may record technical access data such as IP address, date and time, pages visited and browser type, to deliver the site, keep it secure and prevent abuse.
+The website **does not use cookies**, whether for advertising or tracking. The exception is Stripe's payment form, when buying event clips, which uses its own cookies to prevent fraud (section 4). The page of a shared link asks our server what to show on each visit, and the report form follows section 6. The hosting provider (Vercel Inc.) may record technical access data such as IP address, date and time, pages visited and browser type, to deliver the site, keep it secure and prevent abuse.
 
 To learn how many people visit the site and where they come from, we use **Vercel Web Analytics**, which measures audience **anonymously and without cookies**. It records the time, the page visited, the referring site, the approximate location (country, state and city), the operating system, the browser and the device type. It stores nothing in your browser, does not use your IP address to identify you and does not follow you across sites: a visitor is identified by a code generated from the request, discarded within 24 hours. The data is used only for aggregated statistics.
 
@@ -133,7 +133,7 @@ Apple and Google may give us aggregated statistics (such as downloads, countries
 | --- | --- |
 | Making the app work on your device | Performance of a contract |
 | Processing purchases and subscriptions, unlocking paid features | Performance of a contract |
-| Selling event clips on the website, sending the receipt and enabling the download | Performance of a contract |
+| Selling event clips on the website, sending the receipt and enabling the download | Performance of a contract and compliance with a legal obligation (tax and accounting records) |
 | Account, sharing links, received recordings and the courtesy | Performance of a contract |
 | Receiving and reviewing reports, removing content and suspending accounts | Legitimate interest and compliance with a legal obligation |
 | Using camera, microphone, speech, photos, Bluetooth and local network | Consent, given by you in the system permissions |
