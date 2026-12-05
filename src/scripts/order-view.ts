@@ -21,6 +21,8 @@ export interface OrderContext {
   eventSlug?: string;
   /** The payment was just confirmed on this screen: the header says so and takes the focus. */
   justPaid?: boolean;
+  /** Shown inside Meus clipes: leave out the help line that points to Meus clipes. */
+  hideMyClipsHint?: boolean;
 }
 
 /** dd/mm/aaaa às hh:mm in São Paulo time. */
@@ -152,17 +154,14 @@ function helpItem(name: keyof typeof ICONS, ...content: (string | Node)[]): HTML
   return item;
 }
 
-function helpList(downloadUntil: string): HTMLUListElement {
+function helpList(downloadUntil: string, hideMyClipsHint: boolean): HTMLUListElement {
   const list = el('ul', 'border-line text-muted mt-5 flex flex-col gap-2.5 rounded-2xl border border-dashed p-4 text-sm');
   const myClips = el('a', 'text-amber font-bold underline', ORDER_COPY.helpFindLink);
   myClips.href = '/my-clips';
   // On the order page the address holds the code: it never goes out as a referrer.
   myClips.rel = 'noreferrer';
-  list.append(
-    helpItem('phone', ORDER_COPY.helpPhone),
-    helpItem('clock', ORDER_COPY.helpDeadline(formatDeadline(downloadUntil))),
-    helpItem('folder', ORDER_COPY.helpFindBefore, myClips, ORDER_COPY.helpFindAfter),
-  );
+  list.append(helpItem('phone', ORDER_COPY.helpPhone), helpItem('clock', ORDER_COPY.helpDeadline(formatDeadline(downloadUntil))));
+  if (!hideMyClipsHint) list.append(helpItem('folder', ORDER_COPY.helpFindBefore, myClips, ORDER_COPY.helpFindAfter));
   return list;
 }
 
@@ -202,7 +201,7 @@ export function renderOrder(root: HTMLElement, answer: OrderAnswer, context: Ord
       nodes.push(header.head);
       const cards = el('div', 'mt-5 flex flex-col gap-4');
       for (const item of answer.items) for (const file of item.files) cards.append(fileCard(item.label, file));
-      nodes.push(cards, helpList(answer.downloadUntil));
+      nodes.push(cards, helpList(answer.downloadUntil, Boolean(context.hideMyClipsHint)));
       focusTarget = context.justPaid ? header.title : null;
       break;
     }

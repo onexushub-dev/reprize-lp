@@ -15,6 +15,8 @@ import { renderOrder, type OrderAnswer } from './order-view.ts';
 const REUSE_MS = 60_000;
 
 const answers = new Map<string, { answer: OrderAnswer; at: number }>();
+/** Requests on their way, shared: a row re-rendered while its order is being asked does not ask again. */
+const inFlight = new Map<string, Promise<OrderAnswer | null>>();
 /** Orders the visitor has open, kept across re-renders of the list. */
 const openCodes = new Set<string>();
 
@@ -41,7 +43,16 @@ const clock = () => icon([['circle', { cx: '12', cy: '12', r: '9' }], ['path', {
 const chevron = () => icon([['path', { d: 'm9 6 6 6-6 6' }]], 'text-muted size-5 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none');
 
 /** The order's state from the server, or null when it could not be asked (no connection, the server's error). */
-async function fetchAnswer(code: string): Promise<OrderAnswer | null> {
+function fetchAnswer(code: string): Promise<OrderAnswer | null> {
+  let request = inFlight.get(code);
+  if (!request) {
+    request = askServer(code).finally(() => inFlight.delete(code));
+    inFlight.set(code, request);
+  }
+  return request;
+}
+
+async function askServer(code: string): Promise<OrderAnswer | null> {
   try {
     const response = await fetch(`/api/orders/${encodeURIComponent(code)}`, { cache: 'no-store' });
     const body: unknown = await response.json().catch(() => null);
@@ -61,8 +72,11 @@ function remember(code: string, answer: OrderAnswer): BuyerOrder | null {
 }
 
 function fillSummary(summary: HTMLElement, row: Row): void {
-  const text = el('div', 'min-w-0 flex-1');
-  // Long event names wrap (no horizontal scroll at 320 px).
+  // Phones (from 320 px): name, meta and deadline take the width beside the chevron and the badge sits on its own line
+  // below them, so neither a long name nor "Aguardando pagamento" pushes anything off screen. From sm the badge moves
+  // to the right of the name, as in the design.
+  const text = el('div', 'col-start-1 row-start-1 min-w-0');
+  // Long event names wrap.
   text.append(el('p', 'text-lg leading-snug font-extrabold [overflow-wrap:anywhere]', row.title));
   if (row.meta) text.append(el('p', 'text-muted text-sm', row.meta));
   if (row.deadline) {
@@ -70,26 +84,21 @@ function fillSummary(summary: HTMLElement, row: Row): void {
     deadline.append(clock(), row.deadline);
     text.append(deadline);
   }
-  // On a phone a long badge (Aguardando pagamento) wraps onto two lines instead of pushing the name off screen.
-  const side = el('span', 'flex shrink-0 items-center gap-1.5');
-  side.append(
-    el(
-      'span',
-      row.paid
-        ? 'max-w-[7.5rem] rounded-2xl bg-emerald-500/15 px-3 py-1 text-center text-xs leading-tight font-extrabold text-emerald-400 sm:max-w-none sm:whitespace-nowrap'
-        : 'bg-line text-muted max-w-[7.5rem] rounded-2xl px-3 py-1 text-center text-xs leading-tight font-extrabold sm:max-w-none sm:whitespace-nowrap',
-      row.label,
-    ),
-    chevron(),
+  const badge = el(
+    'span',
+    `${row.paid ? 'bg-emerald-500/15 text-emerald-400' : 'bg-line text-muted'} col-start-1 row-start-2 justify-self-start rounded-full px-3 py-1 text-sm font-extrabold whitespace-nowrap sm:col-start-2 sm:row-start-1 sm:self-start sm:justify-self-end`,
+    row.label,
   );
-  summary.replaceChildren(text, side);
+  const arrow = chevron();
+  arrow.classList.add('col-start-2', 'row-span-2', 'row-start-1', 'self-center', 'sm:col-start-3', 'sm:row-span-1');
+  summary.replaceChildren(text, badge, arrow);
 }
 
 function orderRow(order: BuyerOrder): HTMLDetailsElement {
   const details = el('details', 'group border-line bg-surface open:border-amber/60 rounded-3xl border transition-colors motion-reduce:transition-none');
   const summary = el(
     'summary',
-    'focus-visible:outline-amber hover:bg-line/30 flex min-h-[64px] cursor-pointer list-none items-center justify-between gap-3 rounded-3xl p-4 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden',
+    'focus-visible:outline-amber hover:bg-line/30 grid min-h-[64px] cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-3xl p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden',
   );
   fillSummary(summary, rowModel(order, new Date()));
   const body = el('div', 'px-4 pb-4');
@@ -98,7 +107,7 @@ function orderRow(order: BuyerOrder): HTMLDetailsElement {
   let busy = false;
   let shownAt = 0;
   const show = (answer: OrderAnswer) => {
-    renderOrder(body, answer, { eventSlug: order.eventSlug || undefined });
+    renderOrder(body, answer, { eventSlug: order.eventSlug || undefined, hideMyClipsHint: true });
     shownAt = Date.now();
   };
   const load = async () => {
