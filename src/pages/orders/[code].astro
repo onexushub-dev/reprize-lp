@@ -1,0 +1,67 @@
+---
+import '../../styles/home.css';
+import BaseLayout from '../../layouts/base-layout.astro';
+import { loadOrder } from '../../data/events';
+
+// The buyer's page, linked from the Stripe receipt: reprizeapp.com/orders/<code>. Rendered on each visit (the state
+// and the signed download links change), never cached, never indexed. The code is never logged.
+export const prerender = false;
+
+const code = Astro.params.code ?? '';
+const result = await loadOrder(code);
+const body = result.body as { state?: unknown } | null;
+const answer = result.status === 200 && body && typeof body.state === 'string' ? body : null;
+const unavailable = answer === null && result.status >= 500;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+if (answer === null) Astro.response.status = unavailable ? 503 : 404;
+else if (answer.state === 'not_found') Astro.response.status = 404;
+const view = answer ?? { state: 'not_found' };
+const eventSlug = (view as { event?: { slug?: string } }).event?.slug;
+---
+
+<BaseLayout locale="pt-BR" title="Seu pedido | Reprize" description="Baixe os clipes do seu pedido." slug="orders" oneLocale noindex>
+  <main class="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-12 sm:px-6">
+    {
+      eventSlug && (
+        <a href={`/eventos/${encodeURIComponent(eventSlug)}`} class="text-muted hover:text-amber text-sm font-semibold">
+          ← Voltar ao evento
+        </a>
+      )
+    }
+    <h1 class="text-3xl font-extrabold sm:text-4xl">Seu pedido</h1>
+    <div id="order-root" data-code={code} aria-live="polite">
+      {unavailable && <p class="text-muted text-sm">Não foi possível carregar o pedido agora. Tente de novo em instantes.</p>}
+    </div>
+    {!unavailable && <script type="application/json" id="order-data" set:html={JSON.stringify(view).replace(/</g, '\\u003c')} />}
+  </main>
+</BaseLayout>
+
+<script>
+  import { renderOrder, type OrderAnswer } from '../../scripts/order-view';
+
+  const root = document.getElementById('order-root');
+  const data = document.getElementById('order-data');
+  if (root && data) {
+    const code = root.dataset.code ?? '';
+    renderOrder(root, JSON.parse(data.textContent ?? '{}') as OrderAnswer);
+    let renderedAt = Date.now();
+    // Download links last 15 minutes: on coming back to the page after 10, ask for fresh ones.
+    const refresh = async () => {
+      if (Date.now() - renderedAt < 10 * 60 * 1000) return;
+      try {
+        const response = await fetch(`/api/orders/${encodeURIComponent(code)}`, { cache: 'no-store' });
+        if (!response.ok) return;
+        const answer = (await response.json()) as OrderAnswer;
+        renderOrder(root, answer);
+        renderedAt = Date.now();
+      } catch {
+        // Offline: the links on screen stay.
+      }
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void refresh();
+    });
+  }
+</script>

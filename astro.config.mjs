@@ -56,7 +56,8 @@ export default defineConfig({
       // The download page (/download, the QR code target) redirects phones to their store, a shared link (/v/<code>)
       // lives 24 hours, and the partner link page (/p/CODE, one page for every partner): none is indexed.
       // The events pages are not public yet (2026-12-04): reached only by an event's own link.
-      filter: (page) => !page.endsWith('/download') && !page.includes('/v/') && !page.endsWith('/p') && !page.includes('/eventos'),
+      // An order page (/orders/<code>) belongs to its buyer, reached from the receipt.
+      filter: (page) => !page.endsWith('/download') && !page.includes('/v/') && !page.endsWith('/p') && !page.includes('/eventos') && !page.includes('/orders'),
       i18n: {
         defaultLocale: 'pt-BR',
         locales: { 'pt-BR': 'pt-BR', en: 'en' },
