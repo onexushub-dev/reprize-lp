@@ -13,6 +13,9 @@ import {
   isCode,
   isOrderAnswer,
   orderKey,
+  parseStored,
+  resumeAction,
+  storedValue,
   readOpened,
   waitText,
 } from './event-checkout.ts';
@@ -120,4 +123,30 @@ test('poll schedule: paid shows the clips, the other states end the wait and dro
   }
   const ended = { state: 'ended', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z' } as const;
   assert.equal(afterPoll(ended, 0, WAIT_LIMIT_MS, PIX_HINT_AFTER_MS).kind, 'over');
+});
+
+test('the kept order: code and whether the payment was sent; a plain code from before counts as not sent', () => {
+  const code = '0123456789abcdefghijKL';
+  assert.equal(parseStored(null), null);
+  assert.deepEqual(parseStored(code), { code, submitted: false });
+  assert.deepEqual(parseStored(storedValue({ code, submitted: true })), { code, submitted: true });
+  assert.deepEqual(parseStored(storedValue({ code, submitted: false })), { code, submitted: false });
+  assert.deepEqual(parseStored(JSON.stringify({ code, submitted: 'yes' })), { code, submitted: false });
+  assert.equal(parseStored(JSON.stringify({ code: 'short', submitted: true })), null);
+  assert.equal(parseStored('{not json'), null);
+  assert.equal(parseStored('null'), null);
+});
+
+test('resume: pending opens the wait only when the payment was sent', () => {
+  const pending: OrderAnswer = { state: 'pending' };
+  assert.equal(resumeAction(pending, true), 'panel');
+  assert.equal(resumeAction(pending, false), 'link');
+  const paid: OrderAnswer = { state: 'paid', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z', items: [] };
+  assert.equal(resumeAction(paid, false), 'paid');
+  assert.equal(resumeAction(paid, true), 'paid');
+  for (const state of ['expired', 'refunded', 'not_found'] as const) {
+    assert.equal(resumeAction({ state }, true), 'forget');
+    assert.equal(resumeAction({ state }, false), 'forget');
+  }
+  assert.equal(resumeAction({ state: 'ended', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z' }, true), 'forget');
 });

@@ -33,6 +33,37 @@ const WAITING_PIX = 'Aguardando o Pix…';
 export const orderKey = (eventId: string) => `reprize-order-${eventId}`;
 export const isCode = (value: unknown): value is string => typeof value === 'string' && /^[0-9A-Za-z]{22}$/.test(value);
 
+/**
+ * What is kept under `orderKey`: the code, and whether Stripe said the payment was sent (`onComplete`). A plain code
+ * (older storage) counts as not sent. Anything else is unreadable: null.
+ */
+export type Stored = { code: string; submitted: boolean };
+export function parseStored(raw: string | null): Stored | null {
+  if (raw === null) return null;
+  if (isCode(raw)) return { code: raw, submitted: false };
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (value && typeof value === 'object') {
+      const { code, submitted } = value as { code?: unknown; submitted?: unknown };
+      if (isCode(code)) return { code, submitted: submitted === true };
+    }
+  } catch {}
+  return null;
+}
+export const storedValue = (stored: Stored) => JSON.stringify({ code: stored.code, submitted: stored.submitted });
+
+/**
+ * A kept order on the page's start. Pending and sent: the waiting panel opens. Pending but never sent (the form was
+ * closed, or a Pix was paid in the bank's app after closing it): only the cart's "Acompanhar o pagamento" link.
+ * Paid: the "Ver meus clipes" link. Anything else: forget the code.
+ */
+export type Resume = 'panel' | 'link' | 'paid' | 'forget';
+export function resumeAction(answer: OrderAnswer, submitted: boolean): Resume {
+  if (answer.state === 'paid') return 'paid';
+  if (answer.state === 'pending') return submitted ? 'panel' : 'link';
+  return 'forget';
+}
+
 export type Failure = { text: string; totalCents?: number; unavailable?: string[] };
 
 /** What the cart says when the checkout does not open, and what it has to change (a new total, clips to drop). */
@@ -152,17 +183,18 @@ function panel() {
 }
 type Panel = NonNullable<ReturnType<typeof panel>>;
 
-function readCode(eventId: string): string | null {
+function readStored(eventId: string): Stored | null {
   try {
-    const code = localStorage.getItem(orderKey(eventId));
-    if (isCode(code)) return code;
-    if (code !== null) localStorage.removeItem(orderKey(eventId));
+    const raw = localStorage.getItem(orderKey(eventId));
+    const stored = parseStored(raw);
+    if (!stored && raw !== null) localStorage.removeItem(orderKey(eventId));
+    return stored;
   } catch {}
   return null;
 }
-function keepCode(eventId: string, code: string) {
+function keepCode(eventId: string, code: string, submitted: boolean) {
   try {
-    localStorage.setItem(orderKey(eventId), code);
+    localStorage.setItem(orderKey(eventId), storedValue({ code, submitted }));
   } catch {}
 }
 function dropCode(eventId: string) {
@@ -333,9 +365,8 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
 
   stopWaiting();
   destroyEmbedded();
-  active = { eventId: a.eventId, code: opened.code };
-  keepCode(a.eventId, opened.code);
-  showOrderLink(null);
+  // The code is kept only once Stripe's form is on screen: a Stripe.js that fails to load or mount leaves nothing
+  // behind (an order kept from before stays as it was).
   try {
     const { loadStripe } = await import('@stripe/stripe-js');
     const stripe = await loadStripe(key);
@@ -344,6 +375,8 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
       fetchClientSecret: async () => opened.clientSecret,
       onComplete: () => {
         destroyEmbedded();
+        // Sent: from now on a reload opens the wait again.
+        keepCode(a.eventId, opened.code, true);
         startWaiting(p, WAIT_LIMIT_MS, PIX_HINT_AFTER_MS);
       },
     });
@@ -351,39 +384,42 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
     show(p, 'pay');
     openDialog(p);
     checkout.mount(p.mount);
-    return null;
   } catch {
     destroyEmbedded();
     if (p.dialog.open) p.dialog.close();
     return FAILED;
   }
+  active = { eventId: a.eventId, code: opened.code };
+  keepCode(a.eventId, opened.code, false);
+  showOrderLink(null);
+  return null;
 }
 
 /**
- * On the page's start: an order kept for this event picks up where it was. Still pending opens the wait; paid puts
- * "Ver meus clipes" in the cart area; anything else forgets the code. Without an answer (offline, server error) the
- * code is kept for the next visit.
+ * On the page's start: an order kept for this event picks up where it was (see resumeAction). Without an answer
+ * (offline, server error) the code is kept for the next visit.
  */
 export function resumeOrder(eventId: string, given: CheckoutHooks = {}): void {
   hooks = { ...hooks, ...given };
-  const code = readCode(eventId);
+  const stored = readStored(eventId);
   const p = panel();
-  if (!code || !p) return;
+  if (!stored || !p) return;
+  const { code } = stored;
   wire(p);
   void (async () => {
     const answer = await fetchOrder(code);
     // A checkout opened meanwhile has its own code.
     if (!answer || (active && active.code !== code)) return;
-    if (answer.state === 'paid') {
-      active = { eventId, code };
-      showOrderLink('paid');
-    } else if (answer.state === 'pending') {
-      active = { eventId, code };
-      showOrderLink('pending');
+    const action = resumeAction(answer, stored.submitted);
+    if (action === 'forget') {
+      dropCode(eventId);
+      return;
+    }
+    active = { eventId, code };
+    showOrderLink(action === 'paid' ? 'paid' : 'pending');
+    if (action === 'panel') {
       openDialog(p);
       startWaiting(p, WAIT_LIMIT_MS, 0);
-    } else {
-      dropCode(eventId);
     }
   })();
 }
