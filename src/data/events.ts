@@ -300,7 +300,7 @@ export async function searchClips(eventId: string, query: string): Promise<Searc
     const response = await fetch(`${rest}/rpc/search_event_clips`, {
       method: 'POST',
       headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_event: eventId, p_query: query, p_limit: 60 }),
+      body: JSON.stringify({ p_event: eventId, p_query: query, p_limit: 200 }),
     });
     if (!response.ok) return null;
     return (await response.json()) as SearchHit[];
