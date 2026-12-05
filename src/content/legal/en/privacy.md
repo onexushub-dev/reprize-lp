@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: How Reprize handles personal data. Your recordings stay on your phone; only the ones you choose to share go to the cloud, for 24 hours.
-updated: 2026-11-30
+updated: 2026-12-04
 ---
 
 # Privacy Policy
@@ -13,7 +13,7 @@ This Policy explains what personal data is processed when you use the **Reprize*
 > - **Your recordings stay on your phone.** The videos, audio and photos Reprize captures are not sent to our servers. The exception is when **you** create a link to share a recording: it stays in the cloud for **24 hours** and is then deleted.
 > - **Recording needs no sign-up.** An account (with Apple or Google) is asked for only to share a recording or to use the courtesy on a received one.
 > - **We do not sell data**, and the app does not use advertising. App usage is measured anonymously, without identifying you.
-> - Data exchanged with third parties is limited to **purchases and subscriptions** (Apple, Google and RevenueCat), the **account and sharing** (Apple, Google, Supabase and Cloudflare) and **anonymous usage metrics** (PostHog).
+> - Data exchanged with third parties is limited to **purchases and subscriptions** (Apple, Google, RevenueCat and, for event clips bought on the website, Stripe), the **account and sharing** (Apple, Google, Supabase and Cloudflare) and **anonymous usage metrics** (PostHog).
 
 ## 1. Who is responsible
 
@@ -58,6 +58,18 @@ Part of Reprize is paid (single pass and PRO plan). For that:
 - **RevenueCat, Inc.** (USA) is the service that manages subscriptions and unlocks paid features. On our behalf, it receives an **app user identifier** (anonymous; if you signed in to a Reprize account, that account's identifier), purchase information (product, dates, status and store), technical data about the device and app, the country and the IP address. Its policy is at [revenuecat.com/privacy](https://www.revenuecat.com/privacy). If you use a **referral code**, that code (which identifies the partner who referred you, never a person) is associated with that identifier, so we know which referral led to a subscription.
 
 This data is used to confirm your purchase, unlock paid features, prevent fraud and handle support and refund requests.
+
+### Event clips bought on the website
+
+Event clips can be bought at reprizeapp.com/eventos, **without an account**. For that:
+
+- **Stripe** (Stripe, Inc. and its group companies) processes the payment (Pix or card) and receives your **email** and the **payment data** (such as the card number, which **we do not receive**, the amount and the date). Its policy is at [stripe.com/privacy](https://stripe.com/privacy). Stripe also sends the receipt, with the order link, to your email.
+- For each **order** we keep: the **email**, the **amount**, the **clips bought**, the **dates** (purchase, payment and end of the download window) and the **Stripe payment identifiers**. We keep only a cryptographic hash of the order link's code.
+- The order's **private link** (`reprizeapp.com/orders/<code>`) lets you download the clips for **7 days from the payment**. Anyone with the link can access the order's clips.
+- The **event's files** are deleted **7 days after the event's sales end**. **Orders** remain on record, without the files, for accounting, tax and support purposes.
+- The cart stays in your browser (session storage), and the order code in local storage, so you can reopen the order. Reprize sets no cookies for the purchase. Stripe's payment form uses its own cookies, to prevent fraud, as its policy describes.
+
+We use this data to complete the sale, enable the download, send the receipt, handle support and refund requests, and meet tax obligations.
 
 ## 5. Anonymous usage metrics
 
@@ -107,7 +119,7 @@ If you write to support, we process your **email address, name (if provided) and
 
 ## 8. The reprizeapp.com website
 
-The website **does not use cookies**, whether for advertising or tracking. The page of a shared link asks our server what to show on each visit, and the report form follows section 6. The hosting provider (Vercel Inc.) may record technical access data such as IP address, date and time, pages visited and browser type, to deliver the site, keep it secure and prevent abuse.
+The website **does not use cookies**, whether for advertising or tracking. The exception is Stripe's payment form, when buying event clips, which uses its own cookies to prevent fraud (section 4). The page of a shared link asks our server what to show on each visit, and the report form follows section 6. The hosting provider (Vercel Inc.) may record technical access data such as IP address, date and time, pages visited and browser type, to deliver the site, keep it secure and prevent abuse.
 
 To learn how many people visit the site and where they come from, we use **Vercel Web Analytics**, which measures audience **anonymously and without cookies**. It records the time, the page visited, the referring site, the approximate location (country, state and city), the operating system, the browser and the device type. It stores nothing in your browser, does not use your IP address to identify you and does not follow you across sites: a visitor is identified by a code generated from the request, discarded within 24 hours. The data is used only for aggregated statistics.
 
@@ -121,6 +133,7 @@ Apple and Google may give us aggregated statistics (such as downloads, countries
 | --- | --- |
 | Making the app work on your device | Performance of a contract |
 | Processing purchases and subscriptions, unlocking paid features | Performance of a contract |
+| Selling event clips on the website, sending the receipt and enabling the download | Performance of a contract and compliance with a legal obligation (tax and accounting records) |
 | Account, sharing links, received recordings and the courtesy | Performance of a contract |
 | Receiving and reviewing reports, removing content and suspending accounts | Legitimate interest and compliance with a legal obligation |
 | Using camera, microphone, speech, photos, Bluetooth and local network | Consent, given by you in the system permissions |
@@ -136,6 +149,7 @@ Apple and Google may give us aggregated statistics (such as downloads, countries
 
 - **Apple and Google**, for app distribution and payments;
 - **RevenueCat**, to manage subscriptions;
+- **Stripe**, which processes payments for event clips bought on the website (Pix or card);
 - **Apple and Google**, for you to sign in to your account;
 - **Supabase**, which hosts the server, the accounts and the link records;
 - **Cloudflare**, which stores the files of shared recordings for 24 hours;
@@ -148,7 +162,7 @@ When **you** share a play through WhatsApp, Instagram or another app, you are th
 
 ## 12. International transfers
 
-RevenueCat, PostHog, Vercel, Supabase and Cloudflare may process data outside Brazil, including in the United States. In those cases the transfer relies on the grounds in art. 33 of the LGPD, such as contractual clauses and the security measures those providers adopt.
+RevenueCat, Stripe, PostHog, Vercel, Supabase and Cloudflare may process data outside Brazil, including in the United States. In those cases the transfer relies on the grounds in art. 33 of the LGPD, such as contractual clauses and the security measures those providers adopt.
 
 ## 13. How long we keep data
 
@@ -157,6 +171,7 @@ RevenueCat, PostHog, Vercel, Supabase and Cloudflare may process data outside Br
 - **Shared recordings in the cloud:** 24 hours from the link's creation, or less if you turn it off. The link records (title, number of clips and of views), without the videos, stay while the account exists.
 - **Reports:** for as long as needed for the review and the defense of rights.
 - **Purchase and subscription data:** for the duration of our relationship and for legal, tax and legal-defense periods.
+- **Event clip orders:** the event's files are deleted 7 days after its sales end; the order link downloads the clips for 7 days from the payment. The order record (email, amount, items, dates and payment identifiers), without the files, is kept for accounting, tax and legal-defense periods.
 - **Anonymous usage metrics:** for the period configured in the analytics service, and only while they are useful to improve the app.
 - **Support messages:** for as long as needed to handle the request and to defend rights.
 - **Website technical logs and statistics:** for the short period set by the hosting provider and, for audience statistics, only in aggregated form.

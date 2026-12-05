@@ -376,3 +376,53 @@ export async function searchAthletes(query: string): Promise<AthleteHit[] | null
     return null;
   }
 }
+
+/**
+ * Where the Edge Functions (checkout and order) live, with the publishable key. Same precedence as backend(), so the
+ * base and the key always come from the same project: GALLERY_FUNCTIONS_BASE, else GALLERY_REST_BASE with /rest/v1
+ * turned into /functions/v1, else SHARE_API_BASE, else the development project.
+ */
+export function functionsBase(): { base: string; key: string } {
+  const env = import.meta.env;
+  const { key } = backend();
+  const base =
+    env.GALLERY_FUNCTIONS_BASE ||
+    (env.GALLERY_REST_BASE ? String(env.GALLERY_REST_BASE).replace(/\/rest\/v1\/?$/, '/functions/v1') : '') ||
+    env.SHARE_API_BASE ||
+    DEVELOPMENT.rest.replace(/\/rest\/v1$/, '/functions/v1');
+  return { base: String(base).replace(/\/$/, ''), key };
+}
+
+export type FunctionAnswer = { status: number; body: unknown };
+
+async function callFunction(name: string, payload: unknown): Promise<FunctionAnswer> {
+  const { base, key } = functionsBase();
+  try {
+    const response = await fetch(`${base}/${name}`, {
+      method: 'POST',
+      headers: { apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      // A function that does not answer in time counts as the server's error.
+      signal: AbortSignal.timeout(15_000),
+    });
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { status: 502, body: { error: 'server' } };
+    }
+    return { status: response.status, body };
+  } catch {
+    return { status: 502, body: { error: 'server' } };
+  }
+}
+
+/** Opens a checkout session for the cart (function `event-checkout`): its status and JSON as they are. */
+export function createCheckout(body: unknown): Promise<FunctionAnswer> {
+  return callFunction('event-checkout', body);
+}
+
+/** An order's state by its code (function `order`). The code is never logged. */
+export function loadOrder(code: string): Promise<FunctionAnswer> {
+  return callFunction('order', { code });
+}

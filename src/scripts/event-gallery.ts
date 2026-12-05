@@ -7,6 +7,7 @@
  * before the event starts, the countdown with "Pôr na agenda".
  */
 import { money, quote, type Prices, type PricedGame, type Tier } from '../data/pricing';
+import { openCheckout, resumeOrder } from './event-checkout';
 
 type Clip = { id: string; game: string; n: number; of: number; seconds: number | null };
 type Media = { id: string; cover: string | null; preview: string | null; previewOriginal: string | null };
@@ -167,6 +168,10 @@ export function startEventPage() {
 
   const cart = $('[data-cart]');
   let current: Clip | null = null;
+  // The server's total for this exact cart, after it answered `price_changed`: shown and sent until the cart changes.
+  let agreed: { cart: string; cents: number } | null = null;
+  const cartKey = () => [...picked].sort().join(',');
+  const totalOf = (q: ReturnType<typeof quote>) => (agreed && agreed.cart === cartKey() ? agreed.cents : q.totalCents);
 
   function render() {
     $$('[data-pick]').forEach((b) => paintPick(b));
@@ -176,14 +181,18 @@ export function startEventPage() {
     }
     const q = quote(picked, data!.games, data!.prices);
     if (cart) {
-      cart.classList.toggle('translate-y-[120%]', picked.size === 0);
+      // An order kept for this event leaves its link ("Ver meus clipes") in view even with the cart empty.
+      const orderLink = !$('[data-order-link]', cart)?.hidden;
+      cart.classList.toggle('translate-y-[120%]', picked.size === 0 && !orderLink);
+      $('[data-cart-bar]', cart)?.toggleAttribute('hidden', picked.size === 0 && orderLink);
       const parts = [
         q.wholeGames.length ? plural(q.wholeGames.length, 'jogo inteiro', 'jogos inteiros') : null,
         q.looseClips.length ? plural(q.looseClips.length, 'clipe', 'clipes') : null,
       ].filter(Boolean);
       $('[data-cart-count]', cart)!.textContent = `${parts.join(' + ')} · ${picked.size * 2} arquivos`;
-      $('[data-cart-total]', cart)!.textContent = money(q.totalCents);
-      $('[data-cart-full]', cart)!.textContent = q.fullCents > q.totalCents ? money(q.fullCents) : '';
+      const total = totalOf(q);
+      $('[data-cart-total]', cart)!.textContent = money(total);
+      $('[data-cart-full]', cart)!.textContent = q.fullCents > total ? money(q.fullCents) : '';
       $('[data-cart-off]', cart)!.textContent = q.tier ? ` · ${q.tier.pct}% off` : '';
       $('[data-cart-nudge]', cart)!.textContent = nudge(q.looseClips.length, data!.prices.tiers, q.tier);
     }
@@ -866,41 +875,56 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     }
   });
 
-  // ---- Buying: the checkout works the price out again on the server and sends the athlete to pay. -------------------
+  // ---- Buying: the server works the price out again and opens the payment (Pix or card) inside the page. -----------
   const buy = $<HTMLButtonElement>('[data-cart-buy]');
   const message = $('[data-cart-message]');
   const buyLabel = 'Ir para o carrinho';
+  const say = (text: string | null) => {
+    if (!message) return;
+    message.textContent = text ?? '';
+    message.classList.toggle('hidden', !text);
+  };
+  const hooks = {
+    eventSlug: data.slug,
+    // Paid: the cart was bought, empty it.
+    onPaid() {
+      picked.clear();
+      agreed = null;
+      say(null);
+      render();
+    },
+    onChange: () => render(),
+  };
   buy?.addEventListener('click', async () => {
     buy.disabled = true;
     $('[data-buy-busy]')?.classList.remove('hidden');
     $('[data-buy-arrow]')?.classList.add('hidden');
     $('[data-buy-label]')!.textContent = 'Abrindo…';
-    message?.classList.add('hidden');
-    const say = (text: string) => {
-      if (!message) return;
-      message.textContent = text;
-      message.classList.remove('hidden');
-    };
-    try {
-      const response = await fetch('/api/events/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event: data.eventId, clips: [...picked] }),
-      });
-      const answer = response.ok ? await response.json() : null;
-      if (answer?.url) {
-        location.href = answer.url;
-        return;
-      }
-      say(response.status === 404 ? 'A compra abre em breve. Seus clipes escolhidos ficam guardados nesta página.' : 'Não deu para abrir o pagamento. Tente de novo.');
-    } catch {
-      say('Sem conexão. Tente de novo.');
-    }
+    say(null);
+    const error = await openCheckout({
+      ...hooks,
+      eventId: data.eventId,
+      clips: [...picked],
+      expectedCents: totalOf(quote(picked, data.games, data.prices)),
+      onPriceChanged(totalCents) {
+        agreed = { cart: cartKey(), cents: totalCents };
+        render();
+      },
+      onUnavailable(ids) {
+        for (const id of ids) picked.delete(id);
+        render();
+      },
+    });
+    say(error);
+    // Every clip left the sale: the cart bar slid away with its message, so say it where it shows.
+    if (error && picked.size === 0) toast(error);
     buy.disabled = false;
     $('[data-buy-busy]')?.classList.add('hidden');
     $('[data-buy-arrow]')?.classList.remove('hidden');
     $('[data-buy-label]')!.textContent = buyLabel;
   });
+  // An order kept from an earlier visit: the wait goes on, or its clips are a tap away.
+  resumeOrder(data.eventId, hooks);
 
   render();
   void grow();

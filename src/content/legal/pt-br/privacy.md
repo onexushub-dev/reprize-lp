@@ -1,7 +1,7 @@
 ---
 title: Política de Privacidade
 description: Como o Reprize trata dados pessoais. Suas gravações ficam no seu celular; só vão para a nuvem, por 24 horas, as que você escolhe compartilhar.
-updated: 2026-11-30
+updated: 2026-12-04
 ---
 
 # Política de Privacidade
@@ -13,7 +13,7 @@ Esta Política explica quais dados pessoais são tratados quando você usa o apl
 > - **Suas gravações ficam no seu celular.** Vídeos, áudio e fotos que o Reprize captura não são enviados aos nossos servidores. A exceção é quando **você** cria um link para compartilhar uma gravação: ela fica na nuvem por **24 horas** e depois é apagada.
 > - **Gravar não pede cadastro.** A conta (com Apple ou Google) só é pedida para compartilhar uma gravação ou para usar a cortesia numa gravação recebida.
 > - **Não vendemos dados** e o app não usa publicidade. O uso do app é medido de forma anônima, sem identificar você.
-> - A troca de dados com terceiros se limita a **compras e assinaturas** (Apple, Google e RevenueCat), à **conta e ao compartilhamento** (Apple, Google, Supabase e Cloudflare) e a **métricas anônimas de uso** (PostHog).
+> - A troca de dados com terceiros se limita a **compras e assinaturas** (Apple, Google, RevenueCat e, nos clipes de eventos comprados no site, Stripe), à **conta e ao compartilhamento** (Apple, Google, Supabase e Cloudflare) e a **métricas anônimas de uso** (PostHog).
 
 ## 1. Quem é o responsável
 
@@ -58,6 +58,18 @@ Parte do Reprize é paga (passe avulso e plano PRO). Para isso:
 - **RevenueCat, Inc.** (EUA) é o serviço que gerencia assinaturas e libera as funções pagas. Ele recebe, em nosso nome, um **identificador** do usuário no app (anônimo; se você entrou numa conta do Reprize, o identificador dessa conta), informações da compra (produto, datas, status e loja), dados técnicos do aparelho e do app, o país e o endereço IP. A política dele está em [revenuecat.com/privacy](https://www.revenuecat.com/privacy). Se você usar um **código de indicação**, esse código (que identifica o parceiro que indicou, nunca uma pessoa) é associado a esse identificador, para sabermos qual indicação gerou a assinatura.
 
 Esses dados são usados para confirmar sua compra, liberar as funções pagas, evitar fraudes e atender pedidos de suporte e reembolso.
+
+### Clipes de eventos comprados no site
+
+Os clipes de eventos podem ser comprados em reprizeapp.com/eventos, **sem conta**. Para isso:
+
+- A **Stripe** (Stripe, Inc. e empresas do seu grupo) processa o pagamento (Pix ou cartão) e recebe o seu **e-mail** e os **dados do pagamento** (como número do cartão, que **não recebemos**, valor e data). A política dela está em [stripe.com/privacy](https://stripe.com/privacy). A Stripe também envia o recibo, com o link do pedido, para o seu e-mail.
+- Guardamos, em cada **pedido**: o **e-mail**, o **valor**, os **clipes comprados**, as **datas** (compra, pagamento e fim do prazo de download) e os **identificadores do pagamento na Stripe**. Guardamos apenas um resumo criptográfico (hash) do código do link do pedido.
+- O **link privado** do pedido (`reprizeapp.com/orders/<código>`) permite baixar os clipes por **7 dias a partir do pagamento**. Quem tem o link tem acesso aos clipes do pedido.
+- Os **arquivos do evento** são apagados **7 dias depois do fim das vendas** do evento. Os **pedidos** continuam registrados, sem os arquivos, para fins contábeis, fiscais e de atendimento.
+- O carrinho fica no seu navegador (armazenamento da sessão), e o código do pedido, no armazenamento local, para você reabrir o pedido. O Reprize não grava cookies para a compra. O formulário de pagamento da Stripe usa cookies próprios, para prevenir fraudes, conforme a política dela.
+
+Usamos esses dados para concluir a venda, liberar o download, enviar o recibo, atender pedidos de suporte e de reembolso e cumprir obrigações fiscais.
 
 ## 5. Métricas anônimas de uso
 
@@ -107,7 +119,7 @@ Se você escrever para o suporte, trataremos seu **e-mail, nome (se informado) e
 
 ## 8. Site reprizeapp.com
 
-O site **não usa cookies**, nem de publicidade nem de rastreamento. A página de um link compartilhado busca no nosso servidor o que mostrar a cada visita, e o formulário de denúncia segue o item 6. A hospedagem (Vercel Inc.) pode registrar dados técnicos de acesso, como endereço IP, data e hora, páginas acessadas e tipo de navegador, para entregar o site, garantir a segurança e prevenir abusos.
+O site **não usa cookies**, nem de publicidade nem de rastreamento. A exceção é o formulário de pagamento da Stripe, na compra de clipes de eventos, que usa cookies próprios para prevenir fraudes (item 4). A página de um link compartilhado busca no nosso servidor o que mostrar a cada visita, e o formulário de denúncia segue o item 6. A hospedagem (Vercel Inc.) pode registrar dados técnicos de acesso, como endereço IP, data e hora, páginas acessadas e tipo de navegador, para entregar o site, garantir a segurança e prevenir abusos.
 
 Para saber quantas pessoas visitam o site e de onde elas chegam, usamos o **Vercel Web Analytics**, que mede a audiência de forma **anônima e sem cookies**. Ele registra o horário, a página visitada, o site de origem, a localização aproximada (país, estado e cidade), o sistema, o navegador e o tipo de aparelho. Ele não grava nada no seu navegador, não usa o seu endereço IP para identificar você e não acompanha você entre sites: o visitante é identificado por um código gerado a partir da requisição, descartado em até 24 horas. Os dados são usados só em estatísticas agregadas.
 
@@ -121,6 +133,7 @@ A Apple e o Google podem nos fornecer estatísticas agregadas (como downloads, p
 | --- | --- |
 | Fazer o app funcionar no seu aparelho | Execução de contrato |
 | Processar compras e assinaturas, liberar funções pagas | Execução de contrato |
+| Vender clipes de eventos no site, enviar o recibo e liberar o download | Execução de contrato e cumprimento de obrigação legal (registros fiscais e contábeis) |
 | Conta, links de compartilhamento, gravações recebidas e cortesia | Execução de contrato |
 | Receber e revisar denúncias, remover conteúdo e suspender contas | Legítimo interesse e cumprimento de obrigação legal |
 | Usar câmera, microfone, fala, fotos, Bluetooth e rede local | Consentimento, dado por você nas permissões do sistema |
@@ -136,6 +149,7 @@ A Apple e o Google podem nos fornecer estatísticas agregadas (como downloads, p
 
 - **Apple e Google**, para distribuição do app e pagamentos;
 - **RevenueCat**, para gerenciar assinaturas;
+- **Stripe**, que processa os pagamentos dos clipes de eventos comprados no site (Pix ou cartão);
 - **Apple e Google**, para você entrar na sua conta;
 - **Supabase**, que hospeda o servidor, as contas e os registros dos links;
 - **Cloudflare**, que guarda por 24 horas os arquivos das gravações compartilhadas;
@@ -148,7 +162,7 @@ Quando **você** compartilha um lance por WhatsApp, Instagram ou outro aplicativ
 
 ## 12. Transferência internacional
 
-RevenueCat, PostHog, Vercel, Supabase e Cloudflare podem tratar dados fora do Brasil, inclusive nos Estados Unidos. Nesses casos, a transferência ocorre com base nas hipóteses do art. 33 da LGPD, como cláusulas contratuais e medidas de segurança adotadas por esses fornecedores.
+RevenueCat, Stripe, PostHog, Vercel, Supabase e Cloudflare podem tratar dados fora do Brasil, inclusive nos Estados Unidos. Nesses casos, a transferência ocorre com base nas hipóteses do art. 33 da LGPD, como cláusulas contratuais e medidas de segurança adotadas por esses fornecedores.
 
 ## 13. Por quanto tempo guardamos
 
@@ -157,6 +171,7 @@ RevenueCat, PostHog, Vercel, Supabase e Cloudflare podem tratar dados fora do Br
 - **Gravações compartilhadas na nuvem:** 24 horas a partir da criação do link, ou menos, se você desligá-lo. Os registros do link (título, quantidade de clipes e de acessos), sem os vídeos, ficam enquanto a conta existir.
 - **Denúncias:** pelo tempo necessário para a revisão e para a defesa de direitos.
 - **Dados de compra e assinatura:** pelo tempo da relação com você e pelos prazos legais, fiscais e de defesa em processos.
+- **Pedidos de clipes de eventos:** os arquivos do evento são apagados 7 dias depois do fim das vendas; o link do pedido baixa os clipes por 7 dias a partir do pagamento. O registro do pedido (e-mail, valor, itens, datas e identificadores de pagamento), sem os arquivos, é mantido pelos prazos contábeis, fiscais e de defesa em processos.
 - **Métricas anônimas de uso:** pelo prazo configurado no serviço de análise e só enquanto forem úteis para melhorar o app.
 - **Mensagens de suporte:** pelo tempo necessário para o atendimento e para a defesa de direitos.
 - **Registros técnicos e estatísticas do site:** pelo período curto definido pelo provedor de hospedagem e, nas estatísticas de audiência, apenas de forma agregada.

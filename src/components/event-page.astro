@@ -380,7 +380,18 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
 
             {gallery.selling && (
               <div class="fixed inset-x-0 bottom-0 z-40 translate-y-[120%] p-3 transition-transform duration-300 sm:p-4" data-cart aria-live="polite">
-                <div class="border-line bg-surface mx-auto flex max-w-3xl items-center gap-3 rounded-3xl border p-3 pl-5 shadow-2xl shadow-black/50">
+                <div class="mx-auto mb-2 flex max-w-3xl justify-center">
+                  <button
+                    type="button"
+                    class="border-line bg-surface hover:border-amber inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-sm font-extrabold shadow-lg shadow-black/40 transition-colors"
+                    hidden
+                    data-order-link
+                  >
+                    <svg viewBox="0 0 24 24" class="text-amber size-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+                    <span data-order-link-label>Ver meus clipes</span>
+                  </button>
+                </div>
+                <div class="border-line bg-surface mx-auto flex max-w-3xl items-center gap-3 rounded-3xl border p-3 pl-5 shadow-2xl shadow-black/50" data-cart-bar>
                   <div class="min-w-0 flex-1">
                     <p class="text-xs leading-5 font-bold sm:text-sm">
                       <span data-cart-count></span><span class="text-amber" data-cart-off></span>
@@ -412,6 +423,44 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                 </div>
                 <p class="bg-surface border-line mx-auto mt-2 hidden max-w-3xl rounded-2xl border px-4 py-2 text-center text-sm" data-cart-message></p>
               </div>
+            )}
+
+            {gallery.selling && (
+              <dialog class="checkout bg-surface text-paper border-line" aria-labelledby="checkout-title" data-checkout>
+                <div class="checkout-head">
+                  <h2 id="checkout-title" class="text-lg font-extrabold">Pagamento</h2>
+                  <button
+                    type="button"
+                    class="text-muted hover:text-paper hover:border-paper border-line flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors"
+                    aria-label="Fechar"
+                    title="Fechar"
+                    data-checkout-close
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
+                </div>
+                <div class="checkout-body">
+                  <div class="checkout-mount" data-checkout-mount></div>
+                  <div class="py-10 text-center" hidden data-checkout-wait>
+                    <p class="flex items-center justify-center gap-3 text-lg font-extrabold" role="status" aria-live="polite">
+                      <span class="spinner text-amber size-5" aria-hidden="true" data-checkout-spinner></span>
+                      <span data-checkout-status></span>
+                    </p>
+                    <div class="mt-6" hidden data-checkout-ask>
+                      <button
+                        type="button"
+                        class="bg-amber text-ink inline-flex min-h-[52px] items-center justify-center rounded-2xl px-7 text-base font-extrabold transition-[filter] hover:brightness-110"
+                        data-checkout-recheck
+                      >
+                        Já fiz o pagamento
+                      </button>
+                      <p class="text-muted mx-auto mt-3 max-w-xs text-sm leading-6">O link também chega no recibo do Stripe, no seu e-mail.</p>
+                    </div>
+                  </div>
+                  <div class="flex flex-col gap-4" hidden data-checkout-order></div>
+                  <a class="text-amber mt-5 inline-block text-sm font-bold underline" hidden data-checkout-page>Abrir a página do pedido</a>
+                </div>
+              </dialog>
             )}
 
             {showGallery && (
@@ -847,6 +896,91 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
 
   html.shield [data-protect] {
     filter: blur(28px) brightness(0.7);
+  }
+
+  /* The payment panel: a sheet from the bottom on phones, a window from 640px. Stripe's form scrolls inside it. */
+  .checkout {
+    margin: auto auto 0;
+    padding: 0;
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 92dvh;
+    border-width: 1px 0 0;
+    border-style: solid;
+    border-radius: 1.75rem 1.75rem 0 0;
+    overflow: hidden;
+  }
+
+  .checkout[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .checkout::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(6px);
+  }
+
+  .checkout-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1rem 0.75rem 1.5rem;
+  }
+
+  .checkout-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 1rem calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  .checkout-mount {
+    min-height: 24rem;
+    border-radius: 1rem;
+    overflow: hidden;
+  }
+
+  @media (min-width: 640px) {
+    .checkout {
+      margin: auto;
+      width: min(36rem, calc(100vw - 3rem));
+      max-height: min(56rem, calc(100dvh - 4rem));
+      border-width: 1px;
+      border-radius: 1.75rem;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    }
+
+    .checkout-body {
+      padding: 0 1.5rem 1.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .checkout[open] {
+      animation: checkout-up 0.25s ease-out;
+    }
+
+    @media (min-width: 640px) {
+      .checkout[open] {
+        animation: checkout-in 0.2s ease-out;
+      }
+    }
+  }
+
+  @keyframes checkout-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes checkout-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
   }
 
   /* The clip player: a window on wide screens, the whole screen on phones (always dark). */

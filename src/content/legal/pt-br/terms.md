@@ -1,7 +1,7 @@
 ---
 title: Termos de Uso
 description: Condições para usar o aplicativo e o site do Reprize, incluindo planos, pagamentos, compartilhamento de gravações e responsabilidades.
-updated: 2026-11-25
+updated: 2026-12-04
 ---
 
 # Termos de Uso
@@ -36,11 +36,20 @@ Concedemos a você uma licença **pessoal, limitada, não exclusiva, intransfer�
 - **Plano grátis:** inclui gravações ilimitadas, com limites de duração do clipe, de qualidade e de recursos no vídeo salvo ou enviado, conforme informado no app.
 - **Compartilhar pelo Reprize** (criar um link de uma ou mais gravações, até 10 por link, ou de clipes escolhidos de uma gravação) é um recurso do plano **PRO**. Assistir a uma gravação recebida é gratuito em qualquer plano. Quem não tem o PRO tem **1 gravação de cortesia** no total, sem renovação, para salvar e enviar os clipes de uma gravação recebida (em Full HD). O Passe Avulso não se aplica a gravações recebidas.
 - **Passe Avulso e PRO:** liberam recursos extras (o Passe Avulso, numa gravação grátis já feita; o PRO, em todas as gravações), nas condições e nos preços exibidos na tela de compra, na moeda e com os impostos do seu país. Os valores podem mudar, mas a mudança não afeta o período já contratado.
-- **Pagamento:** é feito pela **Apple App Store** ou pelo **Google Play**, que seguem as próprias regras de cobrança, impostos, reembolso e suporte de pagamento. Não recebemos os dados do seu cartão.
+- **Pagamento (no app):** é feito pela **Apple App Store** ou pelo **Google Play**, que seguem as próprias regras de cobrança, impostos, reembolso e suporte de pagamento. Não recebemos os dados do seu cartão.
 - **Assinaturas e teste grátis:** o plano PRO é uma assinatura **renovada automaticamente** ao fim de cada período (mensal ou anual) até que você cancele. Quando houver período de teste grátis, a cobrança começa ao fim dele, a menos que você cancele **pelo menos 24 horas antes** do término, conforme as regras da loja.
 - **Como cancelar:** nas configurações da sua conta Apple ou Google Play. Desinstalar o app **não** cancela a assinatura.
 - **Reembolsos:** são solicitados à loja pela qual você comprou, conforme a política dela. O Passe Avulso, depois de usado, não é reembolsável, e o cancelamento de uma assinatura vale a partir do fim do período já pago, salvo se a lei ou a política da loja disserem o contrário.
 - **Seus direitos como consumidor** não são afetados, incluindo o **direito de arrependimento de 7 dias** em contratações feitas à distância (Código de Defesa do Consumidor, art. 49), quando aplicável. Se precisar de ajuda para exercê-lo, escreva para o suporte.
+
+### Clipes de eventos comprados no site
+
+- **O que é vendido:** clipes de eventos cobertos com o **Reprize Studio**, comprados em [reprizeapp.com/eventos](/eventos). **Não é preciso ter conta** nem o app: você informa o e-mail ao pagar. O preço e os descontos aparecem no carrinho, em reais, antes do pagamento.
+- **Pagamento:** é feito pela **Stripe**, com **Pix** ou **cartão**. Não recebemos os dados do seu cartão. O Pix e a sessão de pagamento expiram em **30 minutos**; se o pagamento não for concluído, nada é cobrado.
+- **Download:** concluído o pagamento, você recebe por e-mail o recibo da Stripe, com um **link privado** do pedido (`reprizeapp.com/orders/<código>`). Quem tem o link consegue baixar os clipes, então **não o divulgue**. O link permite baixar por **7 dias a partir do pagamento**. Depois desse prazo, não é possível baixar de novo.
+- **Arquivos do evento:** os arquivos de um evento são apagados **7 dias depois do fim das vendas** do evento. Se esse prazo chegar antes dos seus 7 dias de download, o download termina com a remoção dos arquivos. Guarde os clipes no seu aparelho assim que baixar.
+- **Uso dos clipes:** o clipe comprado é para uso pessoal e para compartilhar com quem aparece nele e com a família e os amigos. Não revenda nem use comercialmente sem autorização.
+- **Reembolso e arrependimento:** peça pelo suporte, em [contato@reprizeapp.com](mailto:contato@reprizeapp.com), informando o e-mail e o código do pedido. Para compras feitas fora do estabelecimento comercial, você pode desistir **em até 7 dias** da compra (Código de Defesa do Consumidor, art. 49). Como os clipes são **conteúdo digital**, se os arquivos já tiverem sido baixados, a nossa equipe **avalia cada caso**. O reembolso é feito pela Stripe, na forma de pagamento usada, e o pedido passa a constar como reembolsado.
 
 ## 6. Seu conteúdo e suas gravações
 
@@ -82,7 +91,7 @@ O app, o site, o nome e o logotipo **Reprize**, o design, os textos e o código 
 
 ## 11. Serviços de terceiros
 
-O app e o site dependem de serviços de terceiros, como Apple, Google, RevenueCat, Supabase, Cloudflare, Vercel e os aplicativos para os quais você compartilha conteúdo. Eles têm termos e políticas próprios, e **não respondemos** por falhas ou condutas desses terceiros, na medida em que a lei permitir.
+O app e o site dependem de serviços de terceiros, como Apple, Google, RevenueCat, Supabase, Cloudflare, Stripe, Vercel e os aplicativos para os quais você compartilha conteúdo. Eles têm termos e políticas próprios, e **não respondemos** por falhas ou condutas desses terceiros, na medida em que a lei permitir.
 
 ## 12. Disponibilidade e mudanças no serviço
 

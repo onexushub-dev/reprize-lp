@@ -1,7 +1,7 @@
 ---
 title: Terms of Use
 description: Conditions for using the Reprize app and website, including plans, payments, sharing recordings and responsibilities.
-updated: 2026-11-25
+updated: 2026-12-04
 ---
 
 # Terms of Use
@@ -36,11 +36,20 @@ Unless the law expressly allows it, you may not: copy, modify, decompile or reve
 - **Free plan:** includes unlimited recordings, with limits on clip length, quality and features in the saved or sent video, as shown in the app.
 - **Sharing through Reprize** (creating a link to one or more recordings, up to 10 per link, or to clips picked from a recording) is a **PRO** feature. Watching a received recording is free on every plan. Without PRO, you have **1 courtesy recording** in total, with no renewal, to save and send the clips of a received recording (in Full HD). The Single Pass does not apply to received recordings.
 - **Single Pass and PRO:** unlock extra features (the Single Pass on a free recording you already made; PRO on every recording), under the conditions and prices shown on the purchase screen, in your country's currency and including applicable taxes. Prices may change, but a change does not affect a period already purchased.
-- **Payment:** is handled by the **Apple App Store** or **Google Play**, which follow their own billing, tax, refund and payment-support rules. We do not receive your card details.
+- **Payment (in the app):** is handled by the **Apple App Store** or **Google Play**, which follow their own billing, tax, refund and payment-support rules. We do not receive your card details.
 - **Subscriptions and free trial:** the PRO plan is a subscription that **renews automatically** at the end of each period (monthly or yearly) until you cancel. When a free trial is offered, billing starts when it ends unless you cancel **at least 24 hours before** it ends, according to store rules.
 - **How to cancel:** in your Apple or Google Play account settings. Uninstalling the app does **not** cancel the subscription.
 - **Refunds:** are requested from the store you bought from, under its policy. The Single Pass, once used, is not refundable, and canceling a subscription takes effect at the end of the period already paid, unless the law or store policy says otherwise.
 - **Your consumer rights are not affected**, including the **7-day right of withdrawal** for distance contracts (Brazilian Consumer Defense Code, art. 49), where applicable, and any mandatory consumer rights under the law of your country. If you need help exercising them, write to support.
+
+### Event clips bought on the website
+
+- **What is sold:** clips of events covered with **Reprize Studio**, bought at [reprizeapp.com/eventos](/eventos). **No account and no app are needed**: you give your email when you pay. The price and any discounts are shown in the cart, in Brazilian reais, before you pay.
+- **Payment:** is handled by **Stripe**, by **Pix** or **card**. We do not receive your card details. Pix and the payment session expire after **30 minutes**; if the payment is not completed, nothing is charged.
+- **Download:** once the payment is complete you receive Stripe's receipt by email, with a **private link** to the order (`reprizeapp.com/orders/<code>`). Anyone with the link can download the clips, so **do not share it**. The link lets you download for **7 days from the payment**. After that, you cannot download again.
+- **Event files:** an event's files are deleted **7 days after the event's sales end**. If that date comes before your 7 download days are over, downloading ends when the files are removed. Save the clips to your device as soon as you download them.
+- **Using the clips:** a purchased clip is for personal use and for sharing with the people in it and with family and friends. Do not resell it or use it commercially without permission.
+- **Refunds and withdrawal:** ask support at [contato@reprizeapp.com](mailto:contato@reprizeapp.com), with your email and the order code. For purchases made outside a commercial establishment, you may withdraw **within 7 days** of the purchase (Brazilian Consumer Defense Code, art. 49). Because the clips are **digital content**, if the files have already been downloaded our team will **assess each case**. A refund is made through Stripe, to the payment method used, and the order is then shown as refunded.
 
 ## 6. Your content and recordings
 
@@ -82,7 +91,7 @@ The app, the website, the **Reprize** name and logo, the design, the texts and t
 
 ## 11. Third-party services
 
-The app and the website depend on third-party services, such as Apple, Google, RevenueCat, Supabase, Cloudflare, Vercel and the apps you share content to. They have their own terms and policies, and we are **not responsible** for failures or conduct of those third parties, to the extent the law allows.
+The app and the website depend on third-party services, such as Apple, Google, RevenueCat, Supabase, Cloudflare, Stripe, Vercel and the apps you share content to. They have their own terms and policies, and we are **not responsible** for failures or conduct of those third parties, to the extent the law allows.
 
 ## 12. Availability and changes to the service
 
