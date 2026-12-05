@@ -886,6 +886,7 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
   };
   const hooks = {
     eventSlug: data.slug,
+    eventName: data.name,
     // Paid: the cart was bought, empty it.
     onPaid() {
       picked.clear();

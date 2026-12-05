@@ -426,3 +426,25 @@ export function createCheckout(body: unknown): Promise<FunctionAnswer> {
 export function loadOrder(code: string): Promise<FunctionAnswer> {
   return callFunction('order', { code });
 }
+
+/**
+ * The `order` function answers each paid file's cover as a bucket key; the site turns it into a URL here, on the
+ * server (GALLERY_MEDIA_BASE is server-only). Any other answer, or an unexpected shape, is returned as is.
+ */
+export function withCovers(body: unknown, toUrl: (key: string | null | undefined) => string | null = mediaUrl): unknown {
+  const paid = body as { state?: unknown; items?: unknown } | null;
+  if (!paid || typeof paid !== 'object' || paid.state !== 'paid' || !Array.isArray(paid.items)) return body;
+  return {
+    ...paid,
+    items: paid.items.map((item: { files?: unknown }) =>
+      item && typeof item === 'object' && Array.isArray(item.files)
+        ? {
+            ...item,
+            files: item.files.map((file: { cover?: unknown }) =>
+              file && typeof file === 'object' ? { ...file, cover: toUrl(typeof file.cover === 'string' ? file.cover : null) } : file,
+            ),
+          }
+        : item,
+    ),
+  };
+}

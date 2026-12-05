@@ -1,7 +1,7 @@
 ---
 title: Política de Privacidade
 description: Como o Reprize trata dados pessoais. Suas gravações ficam no seu celular; só vão para a nuvem, por 24 horas, as que você escolhe compartilhar.
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Política de Privacidade
@@ -68,6 +68,7 @@ Os clipes de eventos podem ser comprados em reprizeapp.com/eventos, **sem conta*
 - O **link privado** do pedido (`reprizeapp.com/orders/<código>`) permite baixar os clipes por **7 dias a partir do pagamento**. Quem tem o link tem acesso aos clipes do pedido.
 - Os **arquivos do evento** são apagados **7 dias depois do fim das vendas** do evento. Os **pedidos** continuam registrados, sem os arquivos, para fins contábeis, fiscais e de atendimento.
 - O carrinho fica no seu navegador (armazenamento da sessão), e o código do pedido, no armazenamento local, para você reabrir o pedido. O Reprize não grava cookies para a compra. O formulário de pagamento da Stripe usa cookies próprios, para prevenir fraudes, conforme a política dela.
+- Para mostrar "Meus clipes", este aparelho guarda o e-mail da compra e a lista dos seus pedidos (no armazenamento local do navegador, não em cookies). "Sair" apaga esses dados.
 
 Usamos esses dados para concluir a venda, liberar o download, enviar o recibo, atender pedidos de suporte e de reembolso e cumprir obrigações fiscais.
 

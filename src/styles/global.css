@@ -247,9 +247,22 @@ button:disabled {
   }
 }
 
+/* The check that greets a payment just confirmed (src/scripts/order-view.ts). */
+.order-check-in {
+  animation: check-in 0.3s ease-out both;
+}
+
+@keyframes check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton,
-  .event-card-in {
+  .event-card-in,
+  .order-check-in {
     animation: none;
   }
 }

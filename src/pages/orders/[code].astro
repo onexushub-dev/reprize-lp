@@ -1,7 +1,8 @@
 ---
 import '../../styles/home.css';
 import BaseLayout from '../../layouts/base-layout.astro';
-import { loadOrder } from '../../data/events';
+import { loadOrder, withCovers } from '../../data/events';
+import { serverAnswer } from '../../scripts/buyer-store';
 
 // The buyer's page, linked from the Stripe receipt: reprizeapp.com/orders/<code>. Rendered on each visit (the state
 // and the signed download links change), never cached, never indexed. The code is never logged.
@@ -9,7 +10,8 @@ export const prerender = false;
 
 const code = Astro.params.code ?? '';
 const result = await loadOrder(code);
-const body = result.body as { state?: unknown } | null;
+// Cover keys become URLs here: the media base is a server setting.
+const body = withCovers(result.body) as { state?: unknown } | null;
 const answer = result.status === 200 && body && typeof body.state === 'string' ? body : null;
 const unavailable = answer === null && result.status >= 500;
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -20,6 +22,9 @@ Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 if (answer === null) Astro.response.status = unavailable ? 503 : 404;
 else if (answer.state === 'not_found') Astro.response.status = 404;
 const view = answer ?? { state: 'not_found' };
+// Only what the server actually said about the order goes into the buyer store: the stand-in not_found above (a rate
+// limit, a bad request) would delete the order this device keeps.
+const remember = serverAnswer(result.status, body) !== null;
 const eventSlug = (view as { event?: { slug?: string } }).event?.slug;
 ---
 
@@ -36,28 +41,35 @@ const eventSlug = (view as { event?: { slug?: string } }).event?.slug;
     <div id="order-root" data-code={code} aria-live="polite">
       {unavailable && <p class="text-muted text-sm">Não foi possível carregar o pedido agora. Tente de novo em instantes.</p>}
     </div>
-    {!unavailable && <script type="application/json" id="order-data" set:html={JSON.stringify(view).replace(/</g, '\\u003c')} />}
+    {!unavailable && <script type="application/json" id="order-data" data-remember={remember ? 'true' : undefined} set:html={JSON.stringify(view).replace(/</g, '\\u003c')} />}
   </div>
 </BaseLayout>
 
 <script>
+  import { applyAnswer, loadBuyer, saveBuyer, serverAnswer } from '../../scripts/buyer-store';
   import { renderOrder, type OrderAnswer } from '../../scripts/order-view';
 
   const root = document.getElementById('order-root');
   const data = document.getElementById('order-data');
   if (root && data) {
     const code = root.dataset.code ?? '';
-    renderOrder(root, JSON.parse(data.textContent ?? '{}') as OrderAnswer);
+    // Remembers the order (and the purchase e-mail) on this device, for Meus clipes.
+    const remember = (answer: OrderAnswer) => saveBuyer(applyAnswer(loadBuyer(), code, answer, {}, new Date()));
+    const first = JSON.parse(data.textContent ?? '{}') as OrderAnswer;
+    renderOrder(root, first);
+    if (data.dataset.remember === 'true') remember(first);
     let renderedAt = Date.now();
     // Download links last 15 minutes: on coming back to the page after 10, ask for fresh ones.
     const refresh = async () => {
       if (Date.now() - renderedAt < 10 * 60 * 1000) return;
       try {
         const response = await fetch(`/api/orders/${encodeURIComponent(code)}`, { cache: 'no-store' });
-        if (!response.ok) return;
-        const answer = (await response.json()) as OrderAnswer;
+        // Only an answer the server gave: a rate limit or an error leaves the page and the stored order as they are.
+        const answer = serverAnswer(response.status, await response.json().catch(() => null));
+        if (!response.ok || !answer) return;
         renderOrder(root, answer);
         renderedAt = Date.now();
+        remember(answer);
       } catch {
         // Offline: the links on screen stay.
       }

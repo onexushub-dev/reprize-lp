@@ -5,7 +5,7 @@
  * downloads (renderOrder, shared with the order page). Stripe's form stays on screen during that wait, with the wait
  * below it: for Pix, Stripe may say "done" when it shows the QR code, which must stay visible until it is paid.
  *
- * The order code is the key to the downloads: it is kept in localStorage per event (`reprize-order-<eventId>`) so a
+ * The order code is the key to the downloads: it is kept in localStorage in the buyer store (buyer-store.ts) so a
  * reload or a later visit picks the wait or the downloads up again, and it never goes in the page's address or a log.
  *
  * The top half is pure (messages, the poll schedule) and tested in event-checkout.test.ts; the bottom half is the DOM.
@@ -13,6 +13,7 @@
 import type { StripeEmbeddedCheckout } from '@stripe/stripe-js';
 
 import { money } from '../data/pricing.ts';
+import { applyAnswer, isCode, type Buyer, type BuyerOrder, loadBuyer, orderForEvent, saveBuyer } from './buyer-store.ts';
 import { renderOrder, type OrderAnswer } from './order-view.ts';
 
 // ---- Pure ---------------------------------------------------------------------------------------------------------
@@ -30,28 +31,6 @@ export const FAILED = 'Não deu para abrir o pagamento. Tente de novo.';
 export const OFFLINE = 'Sem conexão. Tente de novo.';
 const CONFIRMING = 'Confirmando o pagamento…';
 const WAITING_PIX = 'Aguardando o Pix…';
-
-export const orderKey = (eventId: string) => `reprize-order-${eventId}`;
-export const isCode = (value: unknown): value is string => typeof value === 'string' && /^[0-9A-Za-z]{22}$/.test(value);
-
-/**
- * What is kept under `orderKey`: the code, and whether Stripe said the payment was sent (`onComplete`). A plain code
- * (older storage) counts as not sent. Anything else is unreadable: null.
- */
-export type Stored = { code: string; submitted: boolean };
-export function parseStored(raw: string | null): Stored | null {
-  if (raw === null) return null;
-  if (isCode(raw)) return { code: raw, submitted: false };
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (value && typeof value === 'object') {
-      const { code, submitted } = value as { code?: unknown; submitted?: unknown };
-      if (isCode(code)) return { code, submitted: submitted === true };
-    }
-  } catch {}
-  return null;
-}
-export const storedValue = (stored: Stored) => JSON.stringify({ code: stored.code, submitted: stored.submitted });
 
 /**
  * A kept order on the page's start. Pending and sent: the waiting panel opens. Pending but never sent (the form was
@@ -158,6 +137,8 @@ export function linkOnClose(hasOrder: boolean, link: 'paid' | 'pending' | null):
 export interface CheckoutHooks {
   /** The event's slug, for the "Ver o evento" link of an expired order. */
   eventSlug?: string;
+  /** The event's name, kept with the order for "Meus clipes". */
+  eventName?: string;
   /** The order is paid: empty the cart. */
   onPaid?(): void;
   /** The "Ver meus clipes" link in the cart area appeared or went away. */
@@ -201,31 +182,40 @@ function panel() {
 }
 type Panel = NonNullable<ReturnType<typeof panel>>;
 
-function readStored(eventId: string): Stored | null {
-  try {
-    const raw = localStorage.getItem(orderKey(eventId));
-    const stored = parseStored(raw);
-    if (!stored && raw !== null) localStorage.removeItem(orderKey(eventId));
-    return stored;
-  } catch {}
-  return null;
+function readStored(eventId: string): { code: string; submitted: boolean } | null {
+  const order = orderForEvent(loadBuyer(), eventId);
+  return order ? { code: order.code, submitted: order.submitted } : null;
+}
+/**
+ * Notes an order as waiting for payment. An order already stored as paid (or any other known state) is never taken
+ * back to pending: the buyer comes back unchanged.
+ */
+export function keepPending(
+  buyer: Buyer,
+  code: string,
+  base: Partial<Pick<BuyerOrder, 'eventId' | 'eventSlug' | 'eventName' | 'submitted'>>,
+  now: Date,
+): Buyer {
+  const existing = buyer.orders.find((o) => o.code === code);
+  if (existing && existing.state !== 'pending') return buyer;
+  return applyAnswer(buyer, code, { state: 'pending' }, base, now);
 }
 function keepCode(eventId: string, code: string, submitted: boolean) {
-  try {
-    localStorage.setItem(orderKey(eventId), storedValue({ code, submitted }));
-  } catch {}
-}
-function dropCode(eventId: string) {
-  try {
-    localStorage.removeItem(orderKey(eventId));
-  } catch {}
+  const base = { eventId, eventSlug: hooks.eventSlug ?? '', eventName: hooks.eventName ?? '', submitted };
+  saveBuyer(keepPending(loadBuyer(), code, base, new Date()));
 }
 
 async function fetchOrder(code: string): Promise<OrderAnswer | null> {
   try {
     const response = await fetch(`/api/orders/${encodeURIComponent(code)}`, { cache: 'no-store' });
     const body: unknown = await response.json().catch(() => null);
-    return isOrderAnswer(body) ? body : null;
+    if (!isOrderAnswer(body)) return null;
+    // What the server says goes into the buyer store (a pending answer says nothing new).
+    if (body.state !== 'pending') {
+      const base = { eventSlug: hooks.eventSlug ?? '', eventName: hooks.eventName ?? '' };
+      saveBuyer(applyAnswer(loadBuyer(), code, body, base, new Date()));
+    }
+    return body;
   } catch {
     return null;
   }
@@ -280,17 +270,18 @@ function landed(p: Panel, step: Exclude<Step, { kind: 'wait' } | { kind: 'ask' }
   // Paid or over: Stripe's form (and a Pix code in it) is no longer needed.
   destroyEmbedded();
   show(p, 'order');
-  renderOrder(p.order, step.answer, { eventSlug: hooks.eventSlug });
+  // Only the wait that saw the payment shows "Pagamento confirmado"; a later look is the plain order.
+  const justPaid = step.kind === 'paid' && linkState !== 'paid';
+  renderOrder(p.order, step.answer, { eventSlug: hooks.eventSlug, justPaid });
   if (step.kind === 'paid') {
     // The receipt's address, to come back to the downloads from another device.
     p.page.href = `/orders/${code}`;
     p.page.hidden = false;
     // Only the wait that saw the payment empties the cart: a later look must not take a new cart away.
-    const justPaid = linkState !== 'paid';
     showOrderLink('paid');
     if (justPaid) hooks.onPaid?.();
   } else {
-    dropCode(eventId);
+    // fetchOrder already folded the answer into the store (expired removes it; ended and refunded stay listed).
     active = null;
     showOrderLink(null);
   }
@@ -369,7 +360,7 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
   const key = publishableKey();
   // No key yet (or no panel): the purchase is not open, as before the checkout existed.
   if (!p || !key) return SOON;
-  hooks = { eventSlug: a.eventSlug ?? hooks.eventSlug, onPaid: a.onPaid, onChange: a.onChange ?? hooks.onChange };
+  hooks = { eventSlug: a.eventSlug ?? hooks.eventSlug, eventName: a.eventName ?? hooks.eventName, onPaid: a.onPaid, onChange: a.onChange ?? hooks.onChange };
   wire(p);
 
   let status: number;
@@ -443,7 +434,7 @@ export function resumeOrder(eventId: string, given: CheckoutHooks = {}): void {
     if (!answer || (active && active.code !== code)) return;
     const action = resumeAction(answer, stored.submitted);
     if (action === 'forget') {
-      dropCode(eventId);
+      // fetchOrder already stored the answer: the store needs nothing more.
       return;
     }
     active = { eventId, code };
