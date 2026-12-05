@@ -13,6 +13,7 @@ import {
   parseBuyer,
   removeOrder,
   saveBuyer,
+  serverAnswer,
   signOut,
   stateLabel,
   type Buyer,
@@ -174,4 +175,18 @@ test('signOut removes the entry', () => {
   assert.notEqual(storage.getItem(BUYER_KEY), null);
   signOut(storage);
   assert.equal(storage.getItem(BUYER_KEY), null);
+});
+
+test('serverAnswer: only an answer the server actually gave is kept', () => {
+  const paid = { state: 'ended', email: 'a@b.co', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-01T00:00:00Z' };
+  assert.deepEqual(serverAnswer(200, paid), paid);
+  assert.deepEqual(serverAnswer(200, { state: 'not_found' }), { state: 'not_found' });
+  // The function's own "no such order" may still remove it.
+  assert.deepEqual(serverAnswer(404, { state: 'not_found' }), { state: 'not_found' });
+  // Rate limits, bad requests, auth errors and server errors say nothing about the order.
+  for (const status of [400, 401, 403, 429, 500, 502, 503]) assert.equal(serverAnswer(status, { state: 'not_found' }), null, String(status));
+  assert.equal(serverAnswer(404, { state: 'paid' }), null);
+  assert.equal(serverAnswer(200, { error: 'server' }), null);
+  assert.equal(serverAnswer(200, { state: 'weird' }), null);
+  assert.equal(serverAnswer(200, null), null);
 });

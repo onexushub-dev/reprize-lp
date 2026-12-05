@@ -137,6 +137,21 @@ export function applyAnswer(
   return { email, orders: newestFirst([...buyer.orders.filter((o) => o.code !== code), order]) };
 }
 
+const ANSWER_STATES: readonly string[] = ['not_found', 'pending', 'expired', 'refunded', 'ended', 'paid'];
+
+/**
+ * The order's state as the server actually gave it, or null when the response says nothing about the order (a rate
+ * limit, a bad request, an auth or server error, an unreadable body). Only such an answer may go into applyAnswer:
+ * a stand-in `not_found` there would delete the stored order. A 404 counts only when it says `not_found`.
+ */
+export function serverAnswer(status: number, body: unknown): OrderAnswer | null {
+  if (!body || typeof body !== 'object') return null;
+  const state = (body as { state?: unknown }).state;
+  if (typeof state !== 'string' || !ANSWER_STATES.includes(state)) return null;
+  if (status === 200 || (status === 404 && state === 'not_found')) return body as OrderAnswer;
+  return null;
+}
+
 /** The newest pending or paid order of the event. */
 export function orderForEvent(buyer: Buyer, eventId: string): BuyerOrder | null {
   const found = newestFirst(buyer.orders).find((o) => o.eventId === eventId && (o.state === 'pending' || o.state === 'paid'));
