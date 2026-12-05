@@ -8,7 +8,7 @@
  */
 import { money, quote, type Prices, type PricedGame, type Tier } from '../data/pricing';
 import { openCheckout, resumeOrder } from './event-checkout';
-import { boardHtml, courtOf, gameOffer } from './game-board';
+import { boardHtml, courtOf, gameOffer, wholeGameTap } from './game-board';
 
 type Clip = { id: string; game: string; n: number; of: number; seconds: number | null };
 type Media = { id: string; cover: string | null; preview: string | null; previewOriginal: string | null };
@@ -888,12 +888,14 @@ ${c.seconds ? `<span class="clip-dur">${c.seconds} s</span>` : ''}
       // "Comprar jogo": the whole game goes in the cart and the payment opens in the same tap. Already in the cart: the
       // tap just opens the payment. Removing stays with each clip's button and the cart bar's clear button.
       const game = games.get(whole.dataset.whole!);
-      if (!game) return;
-      if (!game.clips.every((c) => picked.has(c))) {
+      if (!game || !buy) return;
+      const tap = wholeGameTap({ allIn: game.clips.every((c) => picked.has(c)), opening: buy.disabled });
+      if (tap === 'ignore') return;
+      if (tap === 'add-and-open') {
         for (const c of game.clips) picked.add(c);
         render();
       }
-      if (buy && !buy.disabled) buy.click();
+      if (!buy.disabled) buy.click();
       return;
     }
     const openBtn = target.closest<HTMLElement>('[data-open]');

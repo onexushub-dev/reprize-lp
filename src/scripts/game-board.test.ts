@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { boardHtml, gameOffer, phaseLine, type BoardGame } from './game-board.ts';
+import { boardHtml, gameOffer, hasGameOffer, phaseLine, wholeGameTap, type BoardGame } from './game-board.ts';
 
 // money() writes a no-break space after R$ (U+00A0): the regexes below use \s for it.
 const prices = { clipCents: 499, gameCents: 1990, tiers: [] };
@@ -73,4 +73,19 @@ test('board: escapes names', () => {
 test('board: no badge under 10 % off', () => {
   // 2495 loose vs 2400 for the game: 4 % off.
   assert.doesNotMatch(boardHtml(game(5), gameOffer(game(5), { ...prices, gameCents: 2400 }), 499), /offer-off/);
+});
+
+test('price line: promises a whole-game discount only when some game has one', () => {
+  assert.equal(hasGameOffer([game(13)], prices), true);
+  // 4 clips of R$ 4,99 (R$ 19,96) against R$ 19,90: not worth promising.
+  assert.equal(hasGameOffer([game(4)], { ...prices, tiers: [{ min: 2, pct: 10 }] }), false);
+  assert.equal(hasGameOffer([game(13)], { ...prices, gameCents: null }), false);
+});
+
+test('Comprar jogo: adds and opens; only opens when in the cart; ignored while the payment opens', () => {
+  assert.equal(wholeGameTap({ allIn: false, opening: false }), 'add-and-open');
+  assert.equal(wholeGameTap({ allIn: true, opening: false }), 'open');
+  // A 2nd game tapped while the 1st one's payment loads would show "No carrinho" but not be in that payment.
+  assert.equal(wholeGameTap({ allIn: false, opening: true }), 'ignore');
+  assert.equal(wholeGameTap({ allIn: true, opening: true }), 'ignore');
 });

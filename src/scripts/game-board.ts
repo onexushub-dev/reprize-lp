@@ -55,3 +55,15 @@ export function boardHtml(game: BoardGame, offer: GameOffer | null, clipCents: n
       : `<h2 class="board-title">${esc(game.name)}</h2>`;
   return `<div class="board">${strip}<div class="board-match">${phase ? `<span class="board-phase">${esc(phase)}</span>` : ''}${heading}</div></div>`;
 }
+
+/** Whether any game of the event is cheaper whole: the page's price line only then mentions the whole-game discount. */
+export const hasGameOffer = (games: BoardGame[], prices: Prices): boolean => games.some((g) => gameOffer(g, prices) !== null);
+
+/**
+ * What a tap on "Comprar jogo" does. While a payment is opening it does nothing: a 2nd game would read "No carrinho"
+ * without being in the payment that opens, and paying clears the cart.
+ */
+export function wholeGameTap(state: { allIn: boolean; opening: boolean }): 'add-and-open' | 'open' | 'ignore' {
+  if (state.opening) return 'ignore';
+  return state.allIn ? 'open' : 'add-and-open';
+}

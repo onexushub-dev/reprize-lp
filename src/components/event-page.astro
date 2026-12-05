@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/base-layout.astro';
 import SportCover from './sport-cover.astro';
 import { CLIP_PAGE, mediaUrl, organizerLinks, pricesOf, sportLabel, type LoadResult } from '../data/events';
 import { money } from '../data/pricing';
+import { hasGameOffer } from '../scripts/game-board';
 
 // An event's page, reprizeapp.com/eventos/<slug> (design: "Site de eventos Reprize", version A): the games the Reprize
 // team published, their clips in a grid (8 a row on wide screens) that grows as the visitor scrolls, a search by
@@ -59,7 +60,9 @@ const organizerLogo = mediaUrl(event?.organizer?.logo);
 // The event's discounts (set when the event is made): the clip count tiers and the whole game's price.
 const tiers = [...(priced?.prices.tiers ?? [])].filter((t) => t.min > 1 && t.pct > 0).sort((a, b) => a.min - b.min);
 const gamePrice = priced?.prices.gameCents ?? null;
-const anyGamePrice = !!gamePrice || !!gallery?.games.some((g) => g.price_game_cents);
+// "ou desconto em um jogo inteiro" only when some game is really cheaper whole (its scoreboard then shows the offer).
+const anyGamePrice =
+  !!gallery && !!priced && hasGameOffer(gallery.games.map((g) => ({ id: g.id, name: g.name, round: g.round, court: g.court, teams: g.teams ?? [], clips: g.clips.map((c) => c.id), gameCents: g.price_game_cents })), priced.prices);
 const tiersLine = tiers.map((t) => `${t.pct}% off a partir de ${t.min} clipes`).join(' · ');
 
 const title = event ? `${event.name} · Clipes | Reprize` : 'Evento não encontrado | Reprize';
@@ -216,7 +219,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
             </div>
           </section>
 
-          {gallery.selling && !soon && priced && (
+          {gallery.selling && !soon && priced && priced.prices.clipCents > 0 && (
             <p class="mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-sm text-muted">
               <b class="text-paper text-[15px]">
                 <span class="whitespace-nowrap">{money(priced.prices.clipCents)} por clipe</span>
