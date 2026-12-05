@@ -68,7 +68,7 @@ Event clips can be bought at reprizeapp.com/eventos, **without an account**. For
 - The order's **private link** (`reprizeapp.com/orders/<code>`) lets you download the clips for **7 days from the payment**. Anyone with the link can access the order's clips.
 - The **event's files** are deleted **7 days after the event's sales end**. **Orders** remain on record, without the files, for accounting, tax and support purposes.
 - The cart stays in your browser (session storage), and the order code in local storage, so you can reopen the order. Reprize sets no cookies for the purchase. Stripe's payment form uses its own cookies, to prevent fraud, as its policy describes.
-- To show "My clips", this device keeps the purchase email and the list of your orders (in the browser's local storage, not in cookies). "Sign out" erases this data.
+- To show "My clips", this device keeps the purchase email and the list of your orders (in the browser's local storage, not in cookies). The "Sair" (sign out) button on that page erases this data.
 
 We use this data to complete the sale, enable the download, send the receipt, handle support and refund requests, and meet tax obligations.
 
