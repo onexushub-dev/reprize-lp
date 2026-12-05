@@ -32,6 +32,14 @@ const downloadHref = `${getRelativeLocaleUrl(locale, '')}#download`;
         <ThemeToggle locale={locale} />
       </div>
       <a
+        href="/my-clips"
+        class="border-line hover:border-amber focus-visible:outline-amber relative inline-flex size-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border text-sm font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-auto sm:min-h-[44px] sm:px-4"
+      >
+        <span data-my-clips-dot hidden class="bg-amber absolute -top-0.5 -right-0.5 size-2.5 rounded-full" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+        <span class="sr-only sm:not-sr-only">{t('nav.myClips')}</span>
+      </a>
+      <a
         href={downloadHref}
         data-download-link
         data-ios-href={APP_STORE_URL}
@@ -124,6 +132,8 @@ const downloadHref = `${getRelativeLocaleUrl(locale, '')}#download`;
 </style>
 
 <script>
+  import { loadBuyer } from '../scripts/buyer-store';
+
   const header = document.querySelector<HTMLElement>('[data-site-header]');
   const button = header?.querySelector<HTMLButtonElement>('[data-menu-button]');
   const menu = header?.querySelector<HTMLElement>('#mobile-menu');
@@ -149,6 +159,9 @@ const downloadHref = `${getRelativeLocaleUrl(locale, '')}#download`;
     download.target = '_blank';
     download.rel = 'noopener noreferrer';
   }
+
+  // A dot on "My clips" when this device already knows a purchase e-mail.
+  if (loadBuyer().email !== null) header?.querySelector<HTMLElement>('[data-my-clips-dot]')?.removeAttribute('hidden');
 
   if (header && button && menu) {
     button.addEventListener('click', () => setOpen(menu.hidden));
