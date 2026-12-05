@@ -23,9 +23,11 @@ interface Props {
   ogImage?: string;
   /** A page in this language only (a championship's gallery): no alternates, and the language switch goes home. */
   oneLocale?: boolean;
+  /** Leave Vercel Analytics out: the page's path holds a credential (the order page, /orders/<code>). */
+  noAnalytics?: boolean;
 }
 
-const { locale, title, description, slug = '', noindex = false, jsonLd = [], preloadImage, oneLocale = false } = Astro.props;
+const { locale, title, description, slug = '', noindex = false, jsonLd = [], preloadImage, oneLocale = false, noAnalytics = false } = Astro.props;
 const t = useTranslations(locale);
 
 const canonical = getAbsoluteLocaleUrl(locale, slug);
@@ -94,6 +96,6 @@ const ogLocale = { 'pt-BR': 'pt_BR', en: 'en_US' }[locale];
       <slot />
     </main>
     <Footer locale={locale} />
-    <Analytics />
+    {!noAnalytics && <Analytics />}
   </body>
 </html>

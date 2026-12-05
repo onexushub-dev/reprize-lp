@@ -20,7 +20,7 @@ const view = answer ?? { state: 'not_found' };
 const eventSlug = (view as { event?: { slug?: string } }).event?.slug;
 ---
 
-<BaseLayout locale="pt-BR" title="Seu pedido | Reprize" description="Baixe os clipes do seu pedido." slug="orders" oneLocale noindex>
+<BaseLayout locale="pt-BR" title="Seu pedido | Reprize" description="Baixe os clipes do seu pedido." slug="orders" oneLocale noindex noAnalytics>
   <main class="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-12 sm:px-6">
     {
       eventSlug && (
