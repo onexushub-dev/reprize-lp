@@ -63,7 +63,7 @@ This data is used to confirm your purchase, unlock paid features, prevent fraud 
 
 Event clips can be bought at reprizeapp.com/eventos, **without an account**. For that:
 
-- **Stripe Payments Brasil Ltda.** and the Stripe group companies process the payment (Pix or card) and receive your **email** and the **payment data** (such as the card number, which **we do not receive**, the amount and the date). Its policy is at [stripe.com/br/privacy](https://stripe.com/br/privacy). Stripe also sends the receipt, with the order link, to your email.
+- **Stripe** (Stripe, Inc. and its group companies) process the payment (Pix or card) and receive your **email** and the **payment data** (such as the card number, which **we do not receive**, the amount and the date). Its policy is at [stripe.com/privacy](https://stripe.com/privacy). Stripe also sends the receipt, with the order link, to your email.
 - For each **order** we keep: the **email**, the **amount**, the **clips bought**, the **dates** (purchase, payment and end of the download window) and the **Stripe payment identifiers**. We keep only a cryptographic hash of the order link's code.
 - The order's **private link** (`reprizeapp.com/orders/<code>`) lets you download the clips for **7 days from the payment**. Anyone with the link can access the order's clips.
 - The **event's files** are deleted **7 days after the event's sales end**. **Orders** remain on record, without the files, for accounting, tax and support purposes.
