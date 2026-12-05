@@ -129,3 +129,10 @@ file sizes.
   clears it; opening the order link in a private window saves it there; the recovery request returns the neutral answer
   and, if the spike confirmed it, Stripe records a receipt send.
 - Then on production with one low-value purchase, refunded afterwards.
+
+## Amendment (2026-12-05, after the spike)
+
+Stripe sends no receipts in test mode and, per its docs and forum, updating `receipt_email` sends a receipt only when the
+address changes. The user chose: no `order-recovery` function. "Meus clipes" tells the buyer to find the Stripe receipt
+in their inbox (with an "Abrir o Gmail" search link); opening the receipt's link on the new device saves the order there.
+The `order` function still returns `email` and covers. Our own e-mail sending stays a possible later step.
