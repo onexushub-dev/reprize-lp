@@ -14,6 +14,9 @@ const answer = result.status === 200 && body && typeof body.state === 'string' ?
 const unavailable = answer === null && result.status >= 500;
 Astro.response.headers.set('Cache-Control', 'no-store');
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
+// The address holds the code: no link on this page (back link, header, footer) may send it on as a referrer to pages
+// that load analytics. vercel.json sets the same header for /orders/*.
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 if (answer === null) Astro.response.status = unavailable ? 503 : 404;
 else if (answer.state === 'not_found') Astro.response.status = 404;
 const view = answer ?? { state: 'not_found' };
@@ -21,10 +24,10 @@ const eventSlug = (view as { event?: { slug?: string } }).event?.slug;
 ---
 
 <BaseLayout locale="pt-BR" title="Seu pedido | Reprize" description="Baixe os clipes do seu pedido." slug="orders" oneLocale noindex noAnalytics>
-  <main class="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-12 sm:px-6">
+  <div class="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-12 sm:px-6">
     {
       eventSlug && (
-        <a href={`/eventos/${encodeURIComponent(eventSlug)}`} class="text-muted hover:text-amber text-sm font-semibold">
+        <a href={`/eventos/${encodeURIComponent(eventSlug)}`} rel="noreferrer" class="text-muted hover:text-amber text-sm font-semibold">
           ← Voltar ao evento
         </a>
       )
@@ -34,7 +37,7 @@ const eventSlug = (view as { event?: { slug?: string } }).event?.slug;
       {unavailable && <p class="text-muted text-sm">Não foi possível carregar o pedido agora. Tente de novo em instantes.</p>}
     </div>
     {!unavailable && <script type="application/json" id="order-data" set:html={JSON.stringify(view).replace(/</g, '\\u003c')} />}
-  </main>
+  </div>
 </BaseLayout>
 
 <script>

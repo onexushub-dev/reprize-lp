@@ -49,6 +49,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 function eventLink(slug: string): HTMLAnchorElement {
   const link = el('a', 'text-amber mt-4 inline-block font-bold underline', 'Ver o evento');
   link.href = `/eventos/${encodeURIComponent(slug)}`;
+  // On the order page the address holds the code: it never goes out as a referrer.
+  link.rel = 'noreferrer';
   return link;
 }
 
@@ -64,7 +66,7 @@ function downloadButton(label: string, href: string): HTMLAnchorElement {
   const link = el('a', 'border-line hover:border-amber rounded-full border px-4 py-2 text-sm font-bold', label);
   link.href = href;
   link.setAttribute('download', '');
-  link.rel = 'noopener';
+  link.rel = 'noopener noreferrer';
   return link;
 }
 
