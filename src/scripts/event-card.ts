@@ -57,12 +57,14 @@ export function eventCardHtml(e: CardEvent): string {
         ? '<span class="absolute top-3 right-3 rounded-full bg-white px-2.5 py-1 text-xs font-extrabold text-[#0a0a0a] uppercase">Em breve</span>'
         : '';
   const cover = e.cover
-    ? `<img src="${esc(e.cover)}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"/>`
+    ? // The cover is 3:1 (the event page's top): whole here, over a blurred copy of itself that fills the card.
+      `<img src="${esc(e.cover)}" alt="" aria-hidden="true" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-xl"/>
+<img src="${esc(e.cover)}" alt="" loading="lazy" decoding="async" class="relative h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"/>`
     : sportCoverHtml(e.sport, 'card');
   const where = whereText(e);
   const when = whenText(e);
   return `<li class="event-card-in"><a href="/eventos/${esc(e.slug)}" class="group border-line bg-surface hover:border-amber flex h-full flex-col overflow-hidden rounded-3xl border transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/30">
-<span class="relative block aspect-[4/3] overflow-hidden bg-black">${cover}
+<span class="relative block aspect-[16/9] overflow-hidden bg-black">${cover}
 <span class="absolute top-3 left-3 rounded-full bg-black/65 px-2.5 py-1 text-xs font-bold text-white">${sportName[e.sport] ?? ''}</span>${tag}</span>
 <span class="flex flex-1 flex-col gap-2 p-4">
 <span class="font-display line-clamp-2 text-2xl leading-none font-extrabold uppercase">${esc(e.name)}</span>

@@ -127,7 +127,7 @@ const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR'
         <ul class="mt-4 hidden gap-4 sm:grid-cols-2 lg:grid-cols-4" data-list-skeleton aria-hidden="true">
           {[0, 1, 2, 3].map(() => (
             <li class="border-line bg-surface overflow-hidden rounded-3xl border">
-              <span class="skeleton block aspect-[4/3]" />
+              <span class="skeleton block aspect-[16/9]" />
               <span class="flex flex-col gap-2 p-4"><span class="skeleton block h-6 w-3/4 rounded" /><span class="skeleton block h-4 w-1/2 rounded" /><span class="skeleton block h-4 w-2/5 rounded" /></span>
             </li>
           ))}
