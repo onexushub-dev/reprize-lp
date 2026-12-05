@@ -8,6 +8,7 @@
  */
 import { money, quote, type Prices, type PricedGame, type Tier } from '../data/pricing';
 import { openCheckout, resumeOrder } from './event-checkout';
+import { boardHtml, courtOf, gameOffer } from './game-board';
 
 type Clip = { id: string; game: string; n: number; of: number; seconds: number | null };
 type Media = { id: string; cover: string | null; preview: string | null; previewOriginal: string | null };
@@ -35,14 +36,7 @@ const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** "Lobos x Leão": the game's teams as the Studio saved them. */
-/** "LO" for Lobos, "SC" for São Caetano: the badge of a team on the scoreboard. */
-const initials = (t: string) => {
-  const words = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).filter(Boolean);
-  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2)).toUpperCase();
-};
 const teamsOf = (g: Game | undefined) => (g?.teams ?? []).filter(Boolean).join(' x ');
-/** "Quadra A" (a court saved as just "A" reads as a court). */
-const courtOf = (g: Game | undefined) => (!g?.court ? '' : /quadra|court/i.test(g.court) ? g.court : `Quadra ${g.court}`);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -176,10 +170,7 @@ export function startEventPage() {
 
   function render() {
     $$('[data-pick]').forEach((b) => paintPick(b));
-    for (const g of data!.games) {
-      const allIn = g.clips.every((c) => picked.has(c));
-      $(`[data-whole="${g.id}"]`)?.setAttribute('aria-pressed', String(allIn));
-    }
+    paintWhole();
     const q = quote(picked, data!.games, data!.prices);
     if (cart) {
       // An order kept for this event leaves its link ("Ver meus clipes") in view even with the cart empty.
@@ -269,27 +260,53 @@ export function startEventPage() {
   function gameArticle(g: Game): HTMLElement {
     let article = $(`[data-game="${g.id}"]`, grid!);
     if (article) return article;
-    const roundInName = !!g.round && g.name.toLowerCase().includes(g.round.toLowerCase());
-    const meta = [courtOf(g), plural(g.clips.length, 'clipe', 'clipes')].filter(Boolean).join(' · ');
-    const teams = (g.teams ?? []).map((t) => t.trim()).filter(Boolean);
-    const side = (t: string, i: number) =>
-      `<div class="board-team${i ? ' is-b' : ''}"><span class="board-badge" aria-hidden="true">${esc(initials(t))}</span><span class="board-name${t.length > 22 ? ' is-longer' : t.length > 12 ? ' is-long' : ''}">${esc(t)}</span></div>`;
     article = document.createElement('article');
     article.className = 'mb-10';
     article.dataset.game = g.id;
-    // The scoreboard: the 2 teams face to face, the phase, game and court between them. A game saved without 2 teams
-    // shows its name there instead.
-    const label = [g.round && !roundInName ? g.round : null, g.name].filter(Boolean).join(' · ');
-    article.innerHTML = `<div class="board">${
-      teams.length === 2
-        ? `<h2 class="board-match" aria-label="${esc(`${teams[0]} contra ${teams[1]}, ${label}`)}">${side(teams[0], 0)}
-<div class="board-mid"><span class="board-label">${esc(label)}</span><span class="board-vs">vs</span><span class="board-meta">${esc(meta)}</span></div>
-${side(teams[1], 1)}</h2>`
-        : `<div class="board-solo">${g.round && !roundInName ? `<span class="board-label">${esc(g.round)}</span>` : ''}<h2 class="board-title">${esc(g.name)}</h2>
-${teams.length ? `<p class="board-teams">${esc(teams.join(' x '))}</p>` : ''}<span class="board-meta">${esc(meta)}</span></div>`
-    }</div><ul class="clip-grid mt-4" data-game-list></ul>`;
+    // The scoreboard (game-board.ts): the whole-game offer on top, then the phase and the 2 teams face to face.
+    const offer = data!.selling ? gameOffer(g, data!.prices) : null;
+    article.innerHTML = `${boardHtml(g, offer, data!.prices.clipCents)}<ul class="clip-grid mt-3" data-game-list></ul>`;
     grid!.append(article);
+    paintWhole(article);
+    fitTeamNames(article);
     return article;
+  }
+
+  /** Both names of a game on one line each, at one shared size: the largest that fits, down to 15 px; past that, they wrap. */
+  function fitTeamNames(root: ParentNode) {
+    for (const teams of $$('.board-teams', root)) {
+      const names = $$('.board-name', teams);
+      if (!names.length) continue;
+      teams.classList.remove('is-wrapped');
+      names.forEach((n) => (n.style.fontSize = ''));
+      let size = parseFloat(getComputedStyle(names[0]!).fontSize);
+      while (size > 15 && names.some((n) => n.scrollWidth > n.clientWidth + 0.5)) {
+        size -= 1;
+        names.forEach((n) => (n.style.fontSize = `${size}px`));
+      }
+      // Still too long at the floor (a 3-word name on a 320 px phone): it wraps between words rather than being cut.
+      if (names.some((n) => n.scrollWidth > n.clientWidth + 0.5)) teams.classList.add('is-wrapped');
+    }
+  }
+  let fitting = 0;
+  const refit = () => {
+    cancelAnimationFrame(fitting);
+    fitting = requestAnimationFrame(() => {
+      if (grid) fitTeamNames(grid);
+    });
+  };
+  if (grid) new ResizeObserver(refit).observe(grid);
+  void document.fonts?.ready.then(refit);
+  document.fonts?.addEventListener('loadingdone', refit);
+
+  /** The offer's button: "No carrinho ✓" once every clip of the game is picked. */
+  function paintWhole(root: ParentNode = document) {
+    for (const b of $$('.offer-buy[data-whole]', root)) {
+      const game = games.get(b.dataset.whole!);
+      const allIn = !!game && game.clips.every((c) => picked.has(c));
+      b.setAttribute('aria-pressed', String(allIn));
+      b.textContent = allIn ? 'No carrinho ✓' : 'Comprar jogo';
+    }
   }
 
   function card(c: Clip): HTMLElement {
@@ -867,8 +884,15 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     }
     const whole = target.closest<HTMLElement>('[data-whole]');
     if (whole) {
-      const on = toggleGame(whole.dataset.whole!);
-      toast(on ? 'Jogo inteiro no carrinho' : 'Jogo tirado do carrinho');
+      // "Comprar jogo": the whole game goes in the cart and the payment opens in the same tap. Already in the cart: the
+      // tap just opens the payment. Removing stays with each clip's button and the cart bar's clear button.
+      const game = games.get(whole.dataset.whole!);
+      if (!game) return;
+      if (!game.clips.every((c) => picked.has(c))) {
+        for (const c of game.clips) picked.add(c);
+        render();
+      }
+      if (buy && !buy.disabled) buy.click();
       return;
     }
     const openBtn = target.closest<HTMLElement>('[data-open]');

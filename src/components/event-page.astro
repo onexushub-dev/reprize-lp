@@ -681,176 +681,189 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     color: #0a0a0a;
   }
 
-  /* A game's scoreboard: the 2 teams face to face, phase and court between them, the whole game to buy at the side. */
+  /* A game's scoreboard (game-board.ts): the whole-game offer on top, then the phase and the 2 teams face to face.
+     Names never wrap: the page script shrinks both names of a game together until they fit (down to 15 px). */
   .board {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
+    overflow: hidden;
     border: 1px solid var(--color-line);
     border-radius: 1.25rem;
-    padding: 1rem 1.25rem;
     background: color-mix(in srgb, var(--color-paper) 4%, transparent);
   }
-  .board-match {
-    flex: 1;
+  .board-offer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.375rem 0.625rem;
+    padding: 0.6rem 0.6rem 0.6rem 0.875rem;
+    background: color-mix(in srgb, var(--color-amber) 13%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-amber) 35%, transparent);
+  }
+  .offer-text {
+    display: grid;
+    line-height: 1.25;
     min-width: 0;
+  }
+  .offer-text small {
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .offer-text b,
+  .offer-text s,
+  .offer-off,
+  .offer-each b {
+    white-space: nowrap;
+  }
+  .offer-text b {
+    font-size: 1.0625rem;
+    font-weight: 800;
+  }
+  .offer-text s {
+    margin-left: 0.375rem;
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .offer-off {
+    margin-left: 0.375rem;
+    border-radius: 0.375rem;
+    padding: 0.125rem 0.375rem;
+    background: var(--color-amber);
+    color: #0a0a0a;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    vertical-align: 2px;
+  }
+  .offer-buy {
+    min-height: 44px;
+    border-radius: 999px;
+    padding: 0 1rem;
+    background: var(--color-amber);
+    color: #0a0a0a;
+    font-size: 0.875rem;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: filter 0.15s, background-color 0.15s, color 0.15s;
+  }
+  .offer-buy:hover {
+    filter: brightness(1.08);
+  }
+  .offer-buy[aria-pressed='true'] {
+    background: transparent;
+    color: var(--color-amber);
+    box-shadow: inset 0 0 0 1.5px var(--color-amber);
+  }
+  .offer-each {
+    grid-column: 1 / -1;
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+  }
+  .offer-each b {
+    color: var(--color-paper);
+  }
+  .board-match {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem 0.875rem;
+  }
+  .board-phase {
+    text-align: center;
+    color: var(--color-amber);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .board-teams {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 1.5rem;
-    max-width: 64rem;
-    margin: 0 auto;
+    gap: 0.5rem;
+    margin: 0;
     font: inherit;
     text-transform: none;
   }
   .board-team {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    gap: 0.875rem;
+    gap: 0.375rem;
     min-width: 0;
-  }
-  .board-team.is-b {
-    justify-content: flex-start;
-  }
-  .board-name {
-    font-family: var(--font-display);
-    font-weight: 800;
-    text-transform: uppercase;
-    font-size: 2.25rem;
-    line-height: 1;
-    /* Long names wrap between words, never inside one, and get a smaller size (is-long, is-longer). */
-    overflow-wrap: break-word;
-    hyphens: none;
-    text-wrap: balance;
-  }
-  .board-name.is-long {
-    font-size: 1.75rem;
-  }
-  .board-name.is-longer {
-    font-size: 1.375rem;
-  }
-  .board-team:not(.is-b) .board-name {
-    order: -1;
-    text-align: right;
   }
   .board-badge {
     flex: none;
     display: grid;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 2.125rem;
+    height: 2.125rem;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-paper) 10%, transparent);
-    font-size: 0.875rem;
+    font-size: 0.75rem;
     font-weight: 800;
   }
-  .board-mid {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 0.15rem;
-  }
-  .board-label {
-    color: var(--color-amber);
-    font-size: 0.6875rem;
+  .board-name {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    font-family: var(--font-display);
     font-weight: 800;
-    letter-spacing: 0.2em;
+    font-size: 1.5rem;
+    line-height: 1.1;
     text-transform: uppercase;
+    /* The fitting reads the size right after setting it: no transition (reduced motion gives every property one). */
+    transition: none;
+  }
+  .board-teams.is-wrapped .board-name {
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
   .board-vs {
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 1.625rem;
+    font-size: 1.25rem;
     line-height: 1;
     text-transform: uppercase;
     color: var(--color-muted);
   }
-  .board-meta {
-    color: var(--color-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .board-solo {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
   .board-title {
-    font-size: 2rem;
+    text-align: center;
+    font-size: 1.75rem;
   }
-  .board-teams {
-    font-weight: 700;
-  }
-  .board-buy {
-    flex: none;
-  }
-  @media (max-width: 767px) {
-    .board {
-      flex-direction: column;
-      align-items: stretch;
-      padding: 1rem;
+  @media (min-width: 768px) {
+    .board-offer {
+      padding: 0.625rem 0.75rem 0.625rem 1.25rem;
+    }
+    .offer-each {
+      text-align: right;
+      padding-right: 0.25rem;
     }
     .board-match {
+      padding: 0.875rem 1.25rem 1.125rem;
+    }
+    .board-teams {
+      gap: 1.5rem;
+    }
+    .board-team {
+      flex-direction: row;
       gap: 0.75rem;
-      align-items: start;
     }
-    .board-mid {
-      align-self: center;
-    }
-    .board-team,
-    .board-team.is-b {
-      flex-direction: column;
+    .board-team:first-child {
+      flex-direction: row-reverse;
       justify-content: flex-start;
-      align-items: center;
-      gap: 0.5rem;
     }
-    .board-team:not(.is-b) .board-name {
-      order: 0;
+    .board-name {
+      font-size: 2.25rem;
     }
-    .board-name,
-    .board-team:not(.is-b) .board-name {
-      font-size: 1.375rem;
-      text-align: center;
+    .board-vs {
+      font-size: 1.625rem;
     }
-    .board-name.is-long,
-    .board-name.is-longer {
-      font-size: 1.125rem;
+    .board-title {
+      font-size: 2.25rem;
     }
-    .board-meta {
-      white-space: normal;
-    }
-    .board-buy .game-whole {
-      width: 100%;
-    }
-  }
-
-  .game-whole {
-    border: 1px solid var(--color-line);
-    border-radius: 999px;
-    padding: 0.6rem 1rem;
-    font-size: 0.875rem;
-    font-weight: 800;
-    transition:
-      border-color 0.15s,
-      background-color 0.15s,
-      color 0.15s,
-      transform 0.15s;
-  }
-
-  .game-whole:hover {
-    border-color: var(--color-amber);
-    transform: translateY(-1px);
-  }
-
-  .game-whole[aria-pressed='true'] {
-    background: var(--color-amber);
-    border-color: var(--color-amber);
-    color: var(--color-ink);
   }
 
   .toast,
