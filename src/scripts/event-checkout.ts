@@ -13,7 +13,7 @@
 import type { StripeEmbeddedCheckout } from '@stripe/stripe-js';
 
 import { money } from '../data/pricing.ts';
-import { applyAnswer, isCode, type Buyer, type BuyerOrder, loadBuyer, orderForEvent, removeOrder, saveBuyer } from './buyer-store.ts';
+import { applyAnswer, isCode, type Buyer, type BuyerOrder, loadBuyer, orderForEvent, saveBuyer } from './buyer-store.ts';
 import { renderOrder, type OrderAnswer } from './order-view.ts';
 
 // ---- Pure ---------------------------------------------------------------------------------------------------------
@@ -188,7 +188,7 @@ function readStored(eventId: string): { code: string; submitted: boolean } | nul
 }
 /**
  * Notes an order as waiting for payment. An order already stored as paid (or any other known state) is never taken
- * back to pending: only its `submitted` flag may change.
+ * back to pending: the buyer comes back unchanged.
  */
 export function keepPending(
   buyer: Buyer,
@@ -203,11 +203,6 @@ export function keepPending(
 function keepCode(eventId: string, code: string, submitted: boolean) {
   const base = { eventId, eventSlug: hooks.eventSlug ?? '', eventName: hooks.eventName ?? '', submitted };
   saveBuyer(keepPending(loadBuyer(), code, base, new Date()));
-}
-function dropCode(eventId: string) {
-  const buyer = loadBuyer();
-  const order = orderForEvent(buyer, eventId);
-  if (order) saveBuyer(removeOrder(buyer, order.code));
 }
 
 async function fetchOrder(code: string): Promise<OrderAnswer | null> {
@@ -286,7 +281,7 @@ function landed(p: Panel, step: Exclude<Step, { kind: 'wait' } | { kind: 'ask' }
     showOrderLink('paid');
     if (justPaid) hooks.onPaid?.();
   } else {
-    dropCode(eventId);
+    // fetchOrder already folded the answer into the store (expired removes it; ended and refunded stay listed).
     active = null;
     showOrderLink(null);
   }
@@ -439,7 +434,7 @@ export function resumeOrder(eventId: string, given: CheckoutHooks = {}): void {
     if (!answer || (active && active.code !== code)) return;
     const action = resumeAction(answer, stored.submitted);
     if (action === 'forget') {
-      dropCode(eventId);
+      // fetchOrder already stored the answer: the store needs nothing more.
       return;
     }
     active = { eventId, code };

@@ -18,7 +18,7 @@ import {
   waitText,
   keepPending,
 } from './event-checkout.ts';
-import { isCode, parseStored, type Buyer } from './buyer-store.ts';
+import { applyAnswer, isCode, parseStored, type Buyer } from './buyer-store.ts';
 import type { OrderAnswer } from './order-view.ts';
 
 test('timing: polls every 2 s, Pix hint after 15 s, gives up after 10 min, retries for 2 min', () => {
@@ -176,4 +176,15 @@ test('keepPending never takes a paid order back to pending', () => {
   const fresh = keepPending({ email: null, orders: [] }, code, base, now);
   assert.equal(fresh.orders[0]?.state, 'pending');
   assert.equal(keepPending(fresh, code, { ...base, submitted: false }, now).orders[0]?.submitted, false);
+});
+
+test('an expired answer for a newer order leaves the paid order of the same event', () => {
+  const now = new Date('2026-12-05T12:00:00Z');
+  const a = 'A'.repeat(22);
+  const b = 'B'.repeat(22);
+  const order = (code: string, state: 'paid' | 'pending', savedAt: string) =>
+    ({ code, eventId: 'ev', eventSlug: 'e', eventName: 'E', state, downloadUntil: null, clipCount: null, submitted: false, savedAt }) as const;
+  const buyer: Buyer = { email: null, orders: [order(b, 'paid', '2026-12-01T00:00:00Z'), order(a, 'pending', '2026-12-04T00:00:00Z')] };
+  const next = applyAnswer(buyer, a, { state: 'expired' }, {}, now);
+  assert.deepEqual(next.orders.map((o) => o.code), [b]);
 });
