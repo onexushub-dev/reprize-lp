@@ -53,6 +53,8 @@ test('board: versus with both names, phase without the team names', () => {
   assert.match(html, /R\$\s19,90/);
   assert.match(html, /<s>R\$\s64,87<\/s>/);
   assert.match(html, />-69%</);
+  // Spaces between the prices and the badge: a narrow phone wraps them instead of hiding the badge under the button.
+  assert.match(html, /<\/b> <s>.*<\/s> <span class="offer-off">/);
   assert.match(html, /Ou escolha individualmente: <b>R\$\s4,99 por clipe<\/b>/);
 });
 

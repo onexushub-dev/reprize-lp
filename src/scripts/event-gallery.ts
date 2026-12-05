@@ -970,7 +970,8 @@ ${c.seconds ? `<span class="clip-dur">${c.seconds} s</span>` : ''}
   if (wanted && input) {
     input.value = wanted;
     void search(wanted);
-    $('[data-search-form]')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+    // The heading, not the form: the form sits in the sticky bar, which would land under the header.
+    $('[data-find-title]')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
     history.replaceState(null, '', location.pathname);
   }
   const asked0 = new URLSearchParams(location.search).get('clipe');

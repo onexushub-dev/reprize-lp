@@ -43,8 +43,8 @@ export function boardHtml(game: BoardGame, offer: GameOffer | null, clipCents: n
   const teams = (game.teams ?? []).map((t) => t.trim()).filter(Boolean);
   const phase = phaseLine(game, offer);
   const strip = offer
-    ? `<div class="board-offer"><span class="offer-text"><small>Jogo inteiro · ${plural(offer.clipCount, 'clipe', 'clipes')}</small><span><b>${money(offer.gameCents)}</b><s>${money(offer.looseCents)}</s>${
-        offer.pct >= 10 ? `<span class="offer-off">-${offer.pct}%</span>` : ''
+    ? `<div class="board-offer"><span class="offer-text"><small>Jogo inteiro · ${plural(offer.clipCount, 'clipe', 'clipes')}</small><span><b>${money(offer.gameCents)}</b> <s>${money(offer.looseCents)}</s>${
+        offer.pct >= 10 ? ` <span class="offer-off">-${offer.pct}%</span>` : ''
       }</span></span><button type="button" class="offer-buy" data-whole="${esc(game.id)}" aria-pressed="false">Comprar jogo</button><p class="offer-each">Ou escolha individualmente: <b>${money(clipCents)} por clipe</b></p></div>`
     : '';
   const side = (t: string) =>
