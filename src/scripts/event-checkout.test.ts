@@ -12,11 +12,13 @@ import {
   checkoutFailure,
   isCode,
   isOrderAnswer,
+  linkOnClose,
   orderKey,
   parseStored,
   resumeAction,
   storedValue,
   readOpened,
+  viewParts,
   waitText,
 } from './event-checkout.ts';
 import type { OrderAnswer } from './order-view.ts';
@@ -149,4 +151,18 @@ test('resume: pending opens the wait only when the payment was sent', () => {
     assert.equal(resumeAction({ state }, false), 'forget');
   }
   assert.equal(resumeAction({ state: 'ended', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z' }, true), 'forget');
+});
+
+test('panel views: Stripe\'s form stays during the wait after its "done", and goes once the order shows', () => {
+  assert.deepEqual(viewParts('pay'), { mount: true, wait: false, order: false });
+  assert.deepEqual(viewParts('paying'), { mount: true, wait: true, order: false });
+  assert.deepEqual(viewParts('wait'), { mount: false, wait: true, order: false });
+  assert.deepEqual(viewParts('order'), { mount: false, wait: false, order: true });
+});
+
+test('closing the panel with an open order keeps the cart\'s way back', () => {
+  assert.equal(linkOnClose(true, null), 'pending');
+  assert.equal(linkOnClose(true, 'pending'), 'pending');
+  assert.equal(linkOnClose(true, 'paid'), 'paid');
+  assert.equal(linkOnClose(false, null), null);
 });

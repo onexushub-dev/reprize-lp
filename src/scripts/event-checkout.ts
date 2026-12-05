@@ -2,7 +2,8 @@
  * Paying inside the event page: the cart asks /api/events/checkout for a Stripe Checkout session, the panel
  * ([data-checkout], a sheet on phones and a window above) shows Stripe's Embedded Checkout (Pix or card), and once
  * Stripe says it is done the panel asks /api/orders/<code> every 2 seconds until the order is paid, then shows the
- * downloads (renderOrder, shared with the order page).
+ * downloads (renderOrder, shared with the order page). Stripe's form stays on screen during that wait, with the wait
+ * below it: for Pix, Stripe may say "done" when it shows the QR code, which must stay visible until it is paid.
  *
  * The order code is the key to the downloads: it is kept in localStorage per event (`reprize-order-<eventId>`) so a
  * reload or a later visit picks the wait or the downloads up again, and it never goes in the page's address or a log.
@@ -135,6 +136,23 @@ export function afterPoll(answer: OrderAnswer | null, elapsedMs: number, limitMs
   return { kind: 'wait', text: waitText(elapsedMs, hintAfterMs) };
 }
 
+/**
+ * The panel's views. 'pay': Stripe's form. 'paying': Stripe's form, with the wait below it (after Stripe's "done",
+ * until the order is paid). 'wait': the wait alone (a kept order picked up again). 'order': the order.
+ */
+export type View = 'pay' | 'paying' | 'wait' | 'order';
+export function viewParts(view: View): { mount: boolean; wait: boolean; order: boolean } {
+  return { mount: view === 'pay' || view === 'paying', wait: view === 'paying' || view === 'wait', order: view === 'order' };
+}
+
+/**
+ * The cart's link once the panel closes: an order still open (closed before or after Stripe's "done") keeps its way
+ * back, "Acompanhar o pagamento", until the page is reloaded.
+ */
+export function linkOnClose(hasOrder: boolean, link: 'paid' | 'pending' | null): 'paid' | 'pending' | null {
+  return hasOrder && link === null ? 'pending' : link;
+}
+
 // ---- DOM ----------------------------------------------------------------------------------------------------------
 
 export interface CheckoutHooks {
@@ -223,11 +241,15 @@ function showOrderLink(state: 'paid' | 'pending' | null) {
   hooks.onChange?.();
 }
 
-/** One view at a time: Stripe's form, the wait (with its status line and, at the end, the button), or the order. */
-function show(p: Panel, view: 'pay' | 'wait' | 'order') {
-  p.mount.hidden = view !== 'pay';
-  p.wait.hidden = view !== 'wait';
-  p.order.hidden = view !== 'order';
+/** One view at a time (see View): Stripe's form, the wait (with its status line and, at the end, the button), both, or the order. */
+function show(p: Panel, view: View) {
+  const parts = viewParts(view);
+  p.mount.hidden = !parts.mount;
+  p.wait.hidden = !parts.wait;
+  p.order.hidden = !parts.order;
+  // Below Stripe's form the wait sits closer.
+  p.wait.classList.toggle('py-10', view !== 'paying');
+  p.wait.classList.toggle('pt-6', view === 'paying');
   p.page.hidden = true;
   p.ask.hidden = true;
 }
@@ -255,6 +277,8 @@ function openDialog(p: Panel) {
 function landed(p: Panel, step: Exclude<Step, { kind: 'wait' } | { kind: 'ask' }>) {
   if (!active) return;
   const { eventId, code } = active;
+  // Paid or over: Stripe's form (and a Pix code in it) is no longer needed.
+  destroyEmbedded();
   show(p, 'order');
   renderOrder(p.order, step.answer, { eventSlug: hooks.eventSlug });
   if (step.kind === 'paid') {
@@ -279,7 +303,8 @@ function startWaiting(p: Panel, limitMs: number, hintAfterMs: number, firstText 
   const mine = run;
   const code = active.code;
   const started = Date.now();
-  show(p, 'wait');
+  // Stripe's form still mounted (after its "done"): it stays, the wait goes below it.
+  show(p, embedded ? 'paying' : 'wait');
   p.spinner.hidden = false;
   p.status.textContent = firstText;
   const tick = async () => {
@@ -311,6 +336,11 @@ function wire(p: Panel) {
     // The wait stops; the code stays, so the next visit (or the cart's link) picks it up again.
     stopWaiting();
     destroyEmbedded();
+    // An order still open keeps a way back from the cart.
+    if (active) {
+      const link = linkOnClose(true, linkState);
+      if (link !== linkState) showOrderLink(link);
+    }
     document.documentElement.style.overflow = '';
     const back = returnTo?.isConnected && returnTo.offsetParent !== null ? returnTo : $('[data-order-link]:not([hidden])');
     back?.focus();
@@ -374,7 +404,8 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
     const checkout = await stripe.createEmbeddedCheckoutPage({
       fetchClientSecret: async () => opened.clientSecret,
       onComplete: () => {
-        destroyEmbedded();
+        // Stripe's form stays mounted: for Pix it holds the QR code / copia-e-cola until the order is paid. The wait
+        // shows below it; landed() takes the form away once the order is paid (or over), and closing the panel too.
         // Sent: from now on a reload opens the wait again.
         keepCode(a.eventId, opened.code, true);
         startWaiting(p, WAIT_LIMIT_MS, PIX_HINT_AFTER_MS);
