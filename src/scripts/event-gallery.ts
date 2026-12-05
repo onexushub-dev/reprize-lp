@@ -11,7 +11,8 @@ import { openCheckout, resumeOrder } from './event-checkout';
 
 type Clip = { id: string; game: string; n: number; of: number; seconds: number | null };
 type Media = { id: string; cover: string | null; preview: string | null; previewOriginal: string | null };
-type Game = PricedGame & { name: string; round: string | null; court: string | null; teams: string[] };
+/** originalOnly: the game is offered as the original file only (no Modo Foco: Bola), chosen in the Studio. */
+type Game = PricedGame & { name: string; round: string | null; court: string | null; teams: string[]; originalOnly?: boolean };
 type Mode = 'focus' | 'original';
 type Data = {
   eventId: string;
@@ -463,7 +464,9 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
   let showing = 0;
 
   const active = () => videos[mode];
-  const sourceOf = (m: Media | undefined, which: Mode) => (which === 'focus' ? m?.preview : m?.previewOriginal) ?? null;
+  const onlyOriginal = (clip: Clip | null) => !!clip && !!games.get(clip.game)?.originalOnly;
+  const sourceOf = (m: Media | undefined, which: Mode) =>
+    (which === 'focus' ? (onlyOriginal(current) ? null : m?.preview) : m?.previewOriginal) ?? null;
 
   function paintViewerCart(clip: Clip, q = quote(picked, data!.games, data!.prices)) {
     const add = $('[data-v-add]');
@@ -471,9 +474,10 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     if (add) {
       add.setAttribute('aria-pressed', String(on));
       $('[data-add-label]', add)!.textContent = on ? 'No carrinho' : 'Adicionar ao carrinho';
+      const only = onlyOriginal(clip);
       $('[data-add-sub]', add)!.textContent = on
-        ? 'Original + Modo Foco: Bola'
-        : `${money(data!.prices.clipCents)} · original + Modo Foco`;
+        ? only ? 'Arquivo original' : 'Original + Modo Foco: Bola'
+        : `${money(data!.prices.clipCents)} · ${only ? 'arquivo original' : 'original + Modo Foco'}`;
       $('[data-add-cart]', add)?.toggleAttribute('hidden', on);
       $('[data-add-check]', add)?.toggleAttribute('hidden', !on);
     }
@@ -584,6 +588,13 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
 
   function show(clip: Clip) {
     current = clip;
+    const only = onlyOriginal(clip);
+    if (only) mode = 'original';
+    viewer?.toggleAttribute('data-only-original', only);
+    const files = $('[data-v-files]');
+    if (files) files.textContent = only ? 'este clipe · arquivo original' : 'este clipe · 2 arquivos';
+    const receive = $('[data-v-receive-title]');
+    if (receive) receive.textContent = only ? 'O que você recebe: o arquivo original do clipe' : 'O que você recebe: 2 arquivos por clipe';
     showing++;
     const ask = showing;
     const game = games.get(clip.game);

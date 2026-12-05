@@ -87,6 +87,7 @@ const data =
           teams: g.teams ?? [],
           clips: g.clips.map((c) => c.id),
           gameCents: g.price_game_cents,
+          originalOnly: g.formats === 'original',
         })),
         clips: gallery.games.flatMap((g) =>
           g.clips.map((c, i) => ({
@@ -507,7 +508,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                       <div class="viewer-buy flex flex-col gap-3">
                         <p class="viewer-price items-baseline gap-2">
                           <span class="font-display text-5xl font-extrabold text-white">{money(priced!.prices.clipCents)}</span>
-                          <span class="text-muted text-sm">este clipe · 2 arquivos</span>
+                          <span class="text-muted text-sm" data-v-files>este clipe · 2 arquivos</span>
                         </p>
                         <p class="border-amber/50 bg-amber/15 text-amber hidden rounded-xl border px-3 py-2.5 text-sm font-bold" data-v-nudge></p>
                         <button type="button" class="cart-add" aria-pressed="false" data-v-add>
@@ -531,9 +532,9 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                       </div>
                     )}
                     <div class="viewer-receive">
-                      <p class="font-extrabold text-white">O que você recebe: 2 arquivos por clipe</p>
+                      <p class="font-extrabold text-white" data-v-receive-title>O que você recebe: 2 arquivos por clipe</p>
                       <div class="mt-2.5 grid gap-2.5 lg:grid-cols-2">
-                        <button type="button" class="receive-card" data-v-mode="focus">
+                        <button type="button" class="receive-card" data-v-mode="focus" data-v-focus-only>
                           <span class="receive-thumb receive-vertical" data-v-thumb aria-hidden="true" />
                           <span>
                             <strong class="text-amber block text-sm">Modo Foco: Bola</strong>
@@ -1068,6 +1069,11 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
   }
 
   /* Modo Foco | Original: a sliding pill under the chosen one. */
+  /* A game offered as the original only (chosen in the Studio): no switch, no Modo Foco card. */
+  .viewer[data-only-original] [data-v-modes],
+  .viewer[data-only-original] [data-v-focus-only] {
+    display: none;
+  }
   .viewer-modes {
     position: absolute;
     left: 50%;
