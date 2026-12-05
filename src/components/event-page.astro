@@ -661,21 +661,72 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     box-shadow: 0 0 0 2px var(--color-amber);
   }
 
+  /* The clip's duration and its cart button sit on the same 30 px line at the bottom of the card. */
+  .clip-dur {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    display: grid;
+    place-items: center;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    background: rgba(10, 10, 10, 0.72);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    pointer-events: none;
+  }
+
   .pick {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    width: 48px;
+    height: 48px;
+    padding: 0 6px 6px 0;
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .pick-face {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    background: rgba(10, 10, 10, 0.72);
     transition:
       background-color 0.15s,
       border-color 0.15s,
       transform 0.15s;
   }
 
-  .pick:hover {
-    transform: scale(1.1);
+  .pick:hover .pick-face {
     background: rgba(255, 176, 0, 0.85);
     border-color: #ffb000;
     color: #0a0a0a;
   }
 
-  [data-clip].is-picked .pick {
+  .pick:active .pick-face {
+    transform: scale(0.9);
+  }
+
+  .pick:focus-visible {
+    outline: none;
+  }
+
+  .pick:focus-visible .pick-face {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
+  }
+
+  [data-clip].is-picked .pick-face {
     background: #ffb000;
     border-color: #ffb000;
     color: #0a0a0a;

@@ -198,7 +198,7 @@ export function startEventPage() {
     const on = picked.has(b.dataset.pick!);
     b.setAttribute('aria-pressed', String(on));
     b.setAttribute('aria-label', on ? 'Tirar do carrinho' : 'Pôr no carrinho');
-    $('[data-plus]', b)?.toggleAttribute('hidden', on);
+    $('[data-cart-icon]', b)?.toggleAttribute('hidden', on);
     $('[data-check]', b)?.toggleAttribute('hidden', !on);
     b.closest('[data-clip]')?.classList.toggle('is-picked', on);
   }
@@ -321,11 +321,12 @@ export function startEventPage() {
         : '<span class="text-muted flex h-full items-center justify-center p-2 text-center text-xs">Prévia em breve</span>'
     }</span>
 <span class="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" aria-hidden="true"></span>
-${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-bold text-white">${c.seconds} s</span>` : ''}
+${c.seconds ? `<span class="clip-dur">${c.seconds} s</span>` : ''}
 <span class="absolute top-1/2 left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 scale-90 items-center justify-center rounded-full bg-black/55 opacity-0 backdrop-blur-sm transition-[opacity,transform] duration-200 group-hover:scale-100 group-hover:opacity-100" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="white"><path d="M8 5v14l11-7z"/></svg></span>
 </button>${
       data!.selling
-        ? `<button type="button" class="pick absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full border-2 border-white bg-black/55 text-white backdrop-blur-sm active:scale-90" aria-pressed="false" data-pick="${c.id}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" data-plus/><path d="M5 12.5l4.5 4.5L19 7.5" data-check hidden/></svg></button>`
+        ? // A 48 px tap area in the card's corner; the visible 30 px square lines up with the duration chip.
+          `<button type="button" class="pick" aria-pressed="false" data-pick="${c.id}"><span class="pick-face"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-cart-icon><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-check hidden><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>`
         : ''
     }`;
     const pick = $('[data-pick]', li);
