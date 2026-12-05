@@ -10,7 +10,7 @@ import { money, quote, type Prices, type PricedGame, type Tier } from '../data/p
 
 type Clip = { id: string; game: string; n: number; of: number; seconds: number | null };
 type Media = { id: string; cover: string | null; preview: string | null; previewOriginal: string | null };
-type Game = PricedGame & { name: string; round: string | null; court: string | null };
+type Game = PricedGame & { name: string; round: string | null; court: string | null; teams: string[] };
 type Mode = 'focus' | 'original';
 type Data = {
   eventId: string;
@@ -32,6 +32,15 @@ const wide = () => matchMedia('(min-width: 768px)').matches;
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** "Lobos x Leão": the game's teams as the Studio saved them. */
+/** "LO" for Lobos, "SC" for São Caetano: the badge of a team on the scoreboard. */
+const initials = (t: string) => {
+  const words = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2)).toUpperCase();
+};
+const teamsOf = (g: Game | undefined) => (g?.teams ?? []).filter(Boolean).join(' x ');
+/** "Quadra A" (a court saved as just "A" reads as a court). */
+const courtOf = (g: Game | undefined) => (!g?.court ? '' : /quadra|court/i.test(g.court) ? g.court : `Quadra ${g.court}`);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -104,7 +113,8 @@ function startShield() {
     }
   });
   // The Mac's capture tool (⌘⇧4, ⌘⇧5) takes the keys while it runs: the page never hears them let go. The first
-  // move, click or touch on the page after it (or a few seconds without anything) ends the blur.
+  // move, click or touch on the page after it ends the blur. No timer: while the capture tool is open the blur stays,
+  // however long it takes (the page hears no mouse while the crosshair or the ⌘⇧5 panel has it).
   const release = () => {
     if (!keys && !root.classList.contains('shield')) return;
     keys = false;
@@ -112,14 +122,6 @@ function startShield() {
     timer = setTimeout(off, 400);
   };
   for (const name of ['pointermove', 'pointerdown', 'wheel', 'touchstart'] as const) addEventListener(name, release, { passive: true });
-  addEventListener('keydown', () => {
-    if (!keys) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      keys = false;
-      off();
-    }, 6000);
-  });
   addEventListener('keyup', (e) => {
     if (e.key === 'PrintScreen') {
       keys = false;
@@ -257,21 +259,25 @@ export function startEventPage() {
   function gameArticle(g: Game): HTMLElement {
     let article = $(`[data-game="${g.id}"]`, grid!);
     if (article) return article;
-    const gameCents = g.gameCents ?? data!.prices.gameCents;
     const roundInName = !!g.round && g.name.toLowerCase().includes(g.round.toLowerCase());
-    const meta = [g.court, plural(g.clips.length, 'clipe', 'clipes')].filter(Boolean).join(' · ');
+    const meta = [courtOf(g), plural(g.clips.length, 'clipe', 'clipes')].filter(Boolean).join(' · ');
+    const teams = (g.teams ?? []).map((t) => t.trim()).filter(Boolean);
+    const side = (t: string, i: number) =>
+      `<div class="board-team${i ? ' is-b' : ''}"><span class="board-badge" aria-hidden="true">${esc(initials(t))}</span><span class="board-name">${esc(t)}</span></div>`;
     article = document.createElement('article');
     article.className = 'mb-10';
     article.dataset.game = g.id;
-    article.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3">
-<div class="min-w-0">${g.round && !roundInName ? `<p class="text-amber text-xs font-extrabold tracking-[0.2em] uppercase">${esc(g.round)}</p>` : ''}
-<h2 class="mt-1 text-2xl font-extrabold sm:text-3xl">${esc(g.name)}</h2>
-<p class="text-muted mt-1 text-sm">${esc(meta)}</p></div>
-${
-  data!.selling && gameCents
-    ? `<button type="button" class="game-whole" aria-pressed="${g.clips.every((c) => picked.has(c))}" data-whole="${g.id}">Jogo inteiro · ${money(gameCents)}</button>`
-    : ''
-}</div><ul class="clip-grid mt-4" data-game-list></ul>`;
+    // The scoreboard: the 2 teams face to face, the phase, game and court between them. A game saved without 2 teams
+    // shows its name there instead.
+    const label = [g.round && !roundInName ? g.round : null, g.name].filter(Boolean).join(' · ');
+    article.innerHTML = `<div class="board">${
+      teams.length === 2
+        ? `<h2 class="board-match" aria-label="${esc(`${teams[0]} contra ${teams[1]}, ${label}`)}">${side(teams[0], 0)}
+<div class="board-mid"><span class="board-label">${esc(label)}</span><span class="board-vs">vs</span><span class="board-meta">${esc(meta)}</span></div>
+${side(teams[1], 1)}</h2>`
+        : `<div class="board-solo">${g.round && !roundInName ? `<span class="board-label">${esc(g.round)}</span>` : ''}<h2 class="board-title">${esc(g.name)}</h2>
+${teams.length ? `<p class="board-teams">${esc(teams.join(' x '))}</p>` : ''}<span class="board-meta">${esc(meta)}</span></div>`
+    }</div><ul class="clip-grid mt-4" data-game-list></ul>`;
     grid!.append(article);
     return article;
   }
@@ -575,7 +581,7 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     const roundInName = !!game?.round && !!game?.name.toLowerCase().includes(game.round.toLowerCase());
     $('[data-v-eyebrow]')!.textContent = (roundInName ? '' : game?.round) || 'Clipe';
     $('[data-v-title]')!.textContent = game?.name ?? '';
-    $('[data-v-meta]')!.textContent = [game?.court, `Clipe ${clip.n} de ${clip.of}`, clip.seconds ? `${clip.seconds} s` : null]
+    $('[data-v-meta]')!.textContent = [teamsOf(game), courtOf(game), `Clipe ${clip.n} de ${clip.of}`, clip.seconds ? `${clip.seconds} s` : null]
       .filter(Boolean)
       .join(' · ');
     const link = `${pageUrl}?clipe=${clip.id}`;

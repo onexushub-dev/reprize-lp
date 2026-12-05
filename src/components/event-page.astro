@@ -83,6 +83,7 @@ const data =
           name: g.name,
           round: g.round,
           court: g.court,
+          teams: g.teams ?? [],
           clips: g.clips.map((c) => c.id),
           gameCents: g.price_game_cents,
         })),
@@ -636,6 +637,155 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     background: #ffb000;
     border-color: #ffb000;
     color: #0a0a0a;
+  }
+
+  /* A game's scoreboard: the 2 teams face to face, phase and court between them, the whole game to buy at the side. */
+  .board {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+    padding: 1rem 1.25rem;
+    background: color-mix(in srgb, var(--color-paper) 4%, transparent);
+  }
+  .board-match {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1.5rem;
+    margin: 0;
+    font: inherit;
+    text-transform: none;
+  }
+  .board-team {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.875rem;
+    min-width: 0;
+  }
+  .board-team.is-b {
+    justify-content: flex-start;
+  }
+  .board-name {
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 2.25rem;
+    line-height: 1;
+    overflow-wrap: anywhere;
+  }
+  .board-team:not(.is-b) .board-name {
+    order: -1;
+    text-align: right;
+  }
+  .board-badge {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-paper) 10%, transparent);
+    font-size: 0.875rem;
+    font-weight: 800;
+  }
+  .board-mid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.15rem;
+  }
+  .board-label {
+    color: var(--color-amber);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .board-vs {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.625rem;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .board-meta {
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .board-solo {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .board-title {
+    font-size: 2rem;
+  }
+  .board-teams {
+    font-weight: 700;
+  }
+  .board-buy {
+    flex: none;
+  }
+  /* Wide screens: 3 columns, the scoreboard in the middle one, so "Jogo inteiro" never pulls it off center. */
+  @media (min-width: 1024px) {
+    .board {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 38rem) minmax(0, 1fr);
+    }
+    .board-match,
+    .board-solo {
+      grid-column: 2;
+    }
+    .board-solo {
+      align-items: center;
+      text-align: center;
+    }
+    .board-buy {
+      grid-column: 3;
+      justify-self: end;
+    }
+  }
+  @media (max-width: 767px) {
+    .board {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 1rem;
+    }
+    .board-match {
+      gap: 0.75rem;
+    }
+    .board-team,
+    .board-team.is-b {
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .board-team:not(.is-b) .board-name {
+      order: 0;
+    }
+    .board-name,
+    .board-team:not(.is-b) .board-name {
+      font-size: 1.375rem;
+      text-align: center;
+    }
+    .board-meta {
+      white-space: normal;
+    }
+    .board-buy .game-whole {
+      width: 100%;
+    }
   }
 
   .game-whole {
