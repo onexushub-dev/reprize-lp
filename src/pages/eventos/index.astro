@@ -13,7 +13,7 @@ const filters = eventFilters(Astro.url.searchParams);
 const page = await listEvents(filters, 0, EVENT_PAGE);
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
 if (page === null) Astro.response.status = 503;
-const items = (page?.items ?? []).map((e) => ({ ...e, cover: mediaUrl(e.cover_key) }));
+const items = (page?.items ?? []).map((e) => ({ ...e, cover: mediaUrl(e.cover_key), logo: mediaUrl(e.organizer?.logo) }));
 const total = page?.total ?? 0;
 const nothingAtAll = page !== null && total === 0 && !filters.q && !filters.sport && !filters.uf && !filters.when;
 

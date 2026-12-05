@@ -18,6 +18,8 @@ export type CardEvent = {
   phase: 'live' | 'soon' | 'past';
   /** The cover's address, or null for the drawn one. */
   cover: string | null;
+  /** The organization's logo address, or null. */
+  logo?: string | null;
 };
 
 const sportName: Record<Sport, string> = { basquete: 'Basquete', beachTennis: 'Beach tennis', tenis: 'Tênis' };
@@ -71,7 +73,7 @@ export function eventCardHtml(e: CardEvent): string {
 ${where ? `<span class="text-muted flex gap-2 text-sm">${pin}<span>${esc(where)}</span></span>` : ''}
 ${when ? `<span class="text-muted flex gap-2 text-sm">${clock}<span>${esc(when)}</span></span>` : ''}
 <span class="border-line mt-auto flex items-center justify-between gap-2 border-t pt-3 text-sm">
-<span class="truncate">${esc(e.organizer?.name ?? '')}</span>
+<span class="flex min-w-0 items-center gap-2">${e.logo ? `<img src="${esc(e.logo)}" alt="" loading="lazy" decoding="async" class="size-6 flex-none rounded-full bg-white object-cover"/>` : ''}<span class="truncate">${esc(e.organizer?.name ?? '')}</span></span>
 ${e.clips > 0 ? `<span class="text-amber flex-none font-extrabold">${e.clips === 1 ? '1 clipe' : `${e.clips.toLocaleString('pt-BR')} clipes`}</span>` : ''}
 </span></span></a></li>`;
 }

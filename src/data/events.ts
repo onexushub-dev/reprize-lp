@@ -52,7 +52,8 @@ export type GalleryEvent = {
 export const sportLabel: Record<GalleryEvent['sport'], string> = { basquete: 'Basquete', beachTennis: 'Beach tennis', tenis: 'Tênis' };
 
 /** Who runs the event and where to find them, as typed in the Studio (all optional). */
-export type Organizer = Partial<Record<'name' | 'instagram' | 'whatsapp' | 'facebook' | 'site' | 'tiktok' | 'youtube' | 'email', string>>;
+/** `logo` is the key of the organization's round picture in the public bucket (set in the Studio). */
+export type Organizer = Partial<Record<'name' | 'logo' | 'instagram' | 'whatsapp' | 'facebook' | 'site' | 'tiktok' | 'youtube' | 'email', string>>;
 
 /** The organizer's contacts as links, in a fixed order; what cannot become a link is left out. */
 export function organizerLinks(o: Organizer | null): { key: string; label: string; href: string }[] {
