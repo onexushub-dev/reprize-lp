@@ -289,8 +289,47 @@ ${side(teams[1], 1)}</h2>`
 ${teams.length ? `<p class="board-teams">${esc(teams.join(' x '))}</p>` : ''}<span class="board-meta">${esc(meta)}</span></div>`
     }</div><ul class="clip-grid mt-4" data-game-list></ul>`;
     grid!.append(article);
+    fitTeamNames(article);
     return article;
   }
+
+  // Phones (under 768 px): both names of a game on one line at one shared size, the largest that fits down to 15 px;
+  // past that they wrap between words. Wide screens keep the stylesheet's sizes.
+  const phone = matchMedia('(max-width: 767px)');
+  function fitTeamNames(root: ParentNode) {
+    for (const match of $$('.board-match', root)) {
+      const names = $$('.board-name', match);
+      match.classList.remove('is-wrapped');
+      names.forEach((n) => (n.style.fontSize = ''));
+      if (!phone.matches || !names.length) continue;
+      const tooWide = () => names.some((n) => n.scrollWidth > n.clientWidth + 0.5);
+      let size = parseFloat(getComputedStyle(names[0]!).fontSize);
+      while (size > 15 && tooWide()) {
+        size -= 1;
+        names.forEach((n) => (n.style.fontSize = `${size}px`));
+      }
+      if (tooWide()) match.classList.add('is-wrapped');
+    }
+  }
+  // Refit when the width changes (rotation, resize, the fonts arriving); a taller grid (more clips) changes nothing.
+  let fitting = 0;
+  let fittedWidth = 0;
+  const refit = () => {
+    cancelAnimationFrame(fitting);
+    fitting = requestAnimationFrame(() => {
+      if (grid) fitTeamNames(grid);
+    });
+  };
+  if (grid) {
+    new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width !== fittedWidth) {
+        fittedWidth = entry.contentRect.width;
+        refit();
+      }
+    }).observe(grid);
+  }
+  void document.fonts?.ready.then(refit);
+  document.fonts?.addEventListener('loadingdone', refit);
 
   function card(c: Clip): HTMLElement {
     const m = media.get(c.id);
