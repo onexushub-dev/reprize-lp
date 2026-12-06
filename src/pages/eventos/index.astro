@@ -100,7 +100,7 @@ const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR'
             <span data-count>{count(total)}</span>
             <span class="spinner text-amber hidden size-4" data-list-busy aria-hidden="true"></span>
           </p>
-          <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0 md:pb-0" role="group" aria-label="Filtros">
+          <div class="flex flex-wrap gap-2 md:flex-nowrap md:overflow-x-auto" role="group" aria-label="Filtros">
             <label class="filter">
               <span class="text-muted">Data:</span>
               <select data-date aria-label="Data">
@@ -180,6 +180,18 @@ const count = (n: number) => (n === 1 ? '1 evento' : `${n.toLocaleString('pt-BR'
     color: inherit;
     outline: none;
     cursor: pointer;
+  }
+  /* Phones: the filters wrap instead of scrolling sideways (all in view), 44 px tall, each select as wide as its
+     chosen option rather than its longest one ("Distrito Federal"). */
+  @media (max-width: 767px) {
+    .filter {
+      min-height: 44px;
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+    .filter select {
+      field-sizing: content;
+    }
   }
   .filter option {
     color: #0a0a0a;

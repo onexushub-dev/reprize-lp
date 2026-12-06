@@ -208,6 +208,7 @@ export function startEventPage() {
     b.setAttribute('aria-pressed', String(on));
     b.setAttribute('aria-label', on ? 'Tirar do carrinho' : 'Pôr no carrinho');
     $('[data-plus]', b)?.toggleAttribute('hidden', on);
+    $('[data-cart-icon]', b)?.toggleAttribute('hidden', on);
     $('[data-check]', b)?.toggleAttribute('hidden', !on);
     b.closest('[data-clip]')?.classList.toggle('is-picked', on);
   }
@@ -289,8 +290,47 @@ ${side(teams[1], 1)}</h2>`
 ${teams.length ? `<p class="board-teams">${esc(teams.join(' x '))}</p>` : ''}<span class="board-meta">${esc(meta)}</span></div>`
     }</div><ul class="clip-grid mt-4" data-game-list></ul>`;
     grid!.append(article);
+    fitTeamNames(article);
     return article;
   }
+
+  // Phones (under 768 px): both names of a game on one line at one shared size, the largest that fits down to 15 px;
+  // past that they wrap between words. Wide screens keep the stylesheet's sizes.
+  const phone = matchMedia('(max-width: 767px)');
+  function fitTeamNames(root: ParentNode) {
+    for (const match of $$('.board-match', root)) {
+      const names = $$('.board-name', match);
+      match.classList.remove('is-wrapped');
+      names.forEach((n) => (n.style.fontSize = ''));
+      if (!phone.matches || !names.length) continue;
+      const tooWide = () => names.some((n) => n.scrollWidth > n.clientWidth + 0.5);
+      let size = parseFloat(getComputedStyle(names[0]!).fontSize);
+      while (size > 15 && tooWide()) {
+        size -= 1;
+        names.forEach((n) => (n.style.fontSize = `${size}px`));
+      }
+      if (tooWide()) match.classList.add('is-wrapped');
+    }
+  }
+  // Refit when the width changes (rotation, resize, the fonts arriving); a taller grid (more clips) changes nothing.
+  let fitting = 0;
+  let fittedWidth = 0;
+  const refit = () => {
+    cancelAnimationFrame(fitting);
+    fitting = requestAnimationFrame(() => {
+      if (grid) fitTeamNames(grid);
+    });
+  };
+  if (grid) {
+    new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width !== fittedWidth) {
+        fittedWidth = entry.contentRect.width;
+        refit();
+      }
+    }).observe(grid);
+  }
+  void document.fonts?.ready.then(refit);
+  document.fonts?.addEventListener('loadingdone', refit);
 
   function card(c: Clip): HTMLElement {
     const m = media.get(c.id);
@@ -304,11 +344,11 @@ ${teams.length ? `<p class="board-teams">${esc(teams.join(' x '))}</p>` : ''}<sp
         : '<span class="text-muted flex h-full items-center justify-center p-2 text-center text-xs">Prévia em breve</span>'
     }</span>
 <span class="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" aria-hidden="true"></span>
-${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-bold text-white">${c.seconds} s</span>` : ''}
+${c.seconds ? `<span class="clip-dur absolute bottom-1.5 left-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-bold text-white">${c.seconds} s</span>` : ''}
 <span class="absolute top-1/2 left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 scale-90 items-center justify-center rounded-full bg-black/55 opacity-0 backdrop-blur-sm transition-[opacity,transform] duration-200 group-hover:scale-100 group-hover:opacity-100" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="white"><path d="M8 5v14l11-7z"/></svg></span>
 </button>${
       data!.selling
-        ? `<button type="button" class="pick absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full border-2 border-white bg-black/55 text-white backdrop-blur-sm active:scale-90" aria-pressed="false" data-pick="${c.id}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" data-plus/><path d="M5 12.5l4.5 4.5L19 7.5" data-check hidden/></svg></button>`
+        ? `<button type="button" class="pick absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full border-2 border-white bg-black/55 text-white backdrop-blur-sm active:scale-90" aria-pressed="false" data-pick="${c.id}"><span class="pick-face"><svg class="pick-mark" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" data-plus/><path d="M5 12.5l4.5 4.5L19 7.5" data-check hidden/></svg><svg class="pick-cart" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-cart-icon><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></span></button>`
         : ''
     }`;
     const pick = $('[data-pick]', li);
@@ -945,7 +985,9 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
   if (wanted && input) {
     input.value = wanted;
     void search(wanted);
-    $('[data-search-form]')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+    // On phones the form sits in the bar pinned under the header: scroll to the heading above it instead.
+    const target = matchMedia('(max-width: 767px)').matches ? $('[data-find-title]') : $('[data-search-form]');
+    target?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
     history.replaceState(null, '', location.pathname);
   }
   const asked0 = new URLSearchParams(location.search).get('clipe');
