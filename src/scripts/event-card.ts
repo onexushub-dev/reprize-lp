@@ -59,9 +59,9 @@ export function eventCardHtml(e: CardEvent): string {
         ? '<span class="absolute top-3 right-3 rounded-full bg-white px-2.5 py-1 text-xs font-extrabold text-[#0a0a0a] uppercase">Em breve</span>'
         : '';
   const cover = e.cover
-    ? // The cover is 3:1 (the event page's top): whole here, over a blurred copy of itself that fills the card.
-      `<img src="${esc(e.cover)}" alt="" aria-hidden="true" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-xl"/>
-<img src="${esc(e.cover)}" alt="" loading="lazy" decoding="async" class="relative h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"/>`
+    ? // The cover is 3:1 (the event page's top): it fills the card, cut to its middle (2026-12-06: shown whole, it left
+      // bars above and below). The Studio asks for the main part in the middle of the picture.
+      `<img src="${esc(e.cover)}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"/>`
     : sportCoverHtml(e.sport, 'card');
   const where = whereText(e);
   const when = whenText(e);
