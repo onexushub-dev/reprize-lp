@@ -1,0 +1,161 @@
+---
+import '../styles/home.css';
+import BaseLayout from '../layouts/base-layout.astro';
+import BrandLogo from '../components/brand-logo.astro';
+import { listEvents, mediaUrl } from '../data/events';
+import { whenText } from '../scripts/event-card';
+import { APP_STORE_URL, PLAY_STORE_URL } from '../data/stores';
+import { SOCIAL_LINKS, SUPPORT_EMAIL } from '../i18n/ui';
+
+// The link in the Instagram bio, reprizeapp.com/links: the usual "link in bio" page (logo, one line about the app, a
+// stack of full-width buttons, the social icons). The latest events come from the database on each visit (on now
+// first, then the coming ones, then the newest past ones), so a new event shows here without touching this page.
+// Portuguese only, like the events.
+export const prerender = false;
+
+const EVENTS_SHOWN = 3;
+const page = await listEvents({ q: '', sport: '', uf: '', when: '' }, 0, EVENTS_SHOWN);
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+const events = (page?.items ?? []).map((e) => ({ ...e, cover: mediaUrl(e.cover_key), when: whenText(e) }));
+
+// Clicks from here are told apart in the analytics.
+const from = 'utm_source=instagram&utm_medium=bio';
+const tag = { live: 'Ao vivo', soon: 'Em breve', past: '' } as const;
+
+const button =
+  'border-line bg-surface hover:border-amber focus-visible:outline-amber flex min-h-[64px] w-full items-center gap-3 rounded-2xl border p-2 pr-4 transition-[border-color,transform] duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0';
+const thumb = 'flex size-12 flex-none items-center justify-center overflow-hidden rounded-xl';
+---
+
+<BaseLayout
+  locale="pt-BR"
+  title="Reprize | Links"
+  description="Baixe o Reprize e encontre seus clipes dos últimos eventos."
+  slug="links"
+  oneLocale
+  bare
+>
+  <!-- Runs before the content is painted: on a phone, the download button goes straight to its own store. -->
+  <script is:inline define:vars={{ ios: APP_STORE_URL, android: PLAY_STORE_URL }}>
+    var ua = navigator.userAgent;
+    var isIos = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var store = isIos ? ios : /Android/i.test(ua) ? android : '';
+    if (store) {
+      document.addEventListener('DOMContentLoaded', function () {
+        var a = document.querySelector('[data-download]');
+        if (a) a.href = store;
+      });
+    }
+  </script>
+
+  <div class="hero-glow grain relative isolate min-h-dvh overflow-hidden">
+    <div class="mx-auto flex w-full max-w-[580px] flex-col items-center px-4 pt-12 pb-10 sm:pt-16">
+      <!-- Profile: the symbol as the avatar, the name and one line. -->
+      <div class="border-amber bg-ink flex size-24 items-center justify-center rounded-full border-2">
+        <BrandLogo name="simbolo" width={71} height={48} class="h-10 w-auto" loading="eager" />
+      </div>
+      <h1 class="mt-4 text-xl font-extrabold">@reprize.app</h1>
+      <p class="text-paper/80 mt-1 max-w-sm text-center text-[15px] leading-6">
+        Grave o jogo e o app guarda só os seus lances. Seus melhores momentos em alta qualidade.
+      </p>
+
+      <ul class="mt-8 flex w-full flex-col gap-3">
+        <!-- The app: the main button, in the brand's amber. -->
+        <li>
+          <a
+            href={`/download?${from}`}
+            data-download
+            class="bg-amber text-ink hover:bg-amber/90 focus-visible:outline-amber flex min-h-[64px] w-full items-center gap-3 rounded-2xl p-2 pr-4 font-extrabold transition-[background-color,transform] duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+          >
+            <span class:list={[thumb, 'bg-ink']}>
+              <svg viewBox="0 0 24 24" class="text-amber size-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" />
+              </svg>
+            </span>
+            <span class="flex-1 text-center text-base">Baixar o app Reprize</span>
+            <span class="size-12 flex-none" aria-hidden="true"></span>
+          </a>
+        </li>
+
+        {events.length > 0 && (
+          <li class="text-muted mt-4 text-center text-xs font-bold tracking-[0.2em] uppercase">Últimos eventos</li>
+        )}
+
+        {events.map((e) => (
+          <li>
+            <a href={`/eventos/${e.slug}?${from}`} class={button}>
+              <span class:list={[thumb, 'relative bg-black']}>
+                {e.cover ? (
+                  <img src={e.cover} alt="" width="48" height="48" loading="eager" decoding="async" class="h-full w-full object-cover" />
+                ) : (
+                  <span class="font-display text-amber text-xl font-extrabold uppercase">{e.name.slice(0, 1)}</span>
+                )}
+              </span>
+              <span class="min-w-0 flex-1 text-center">
+                <span class="line-clamp-2 leading-5 font-extrabold">{e.name}</span>
+                <span class="text-muted block truncate text-[13px]">
+                  {tag[e.phase] && <span class:list={['font-extrabold', e.phase === 'live' ? 'text-rec' : 'text-amber']}>{tag[e.phase]} · </span>}
+                  {e.clips > 0 ? `${e.clips.toLocaleString('pt-BR')} clipes · ` : ''}{e.when}
+                </span>
+              </span>
+              <span class="size-12 flex-none" aria-hidden="true"></span>
+            </a>
+          </li>
+        ))}
+
+        <li>
+          <a href={`/eventos?${from}`} class={button}>
+            <span class:list={[thumb, 'border-line border']}>
+              <svg viewBox="0 0 24 24" class="text-amber size-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+              </svg>
+            </span>
+            <span class="flex-1 text-center font-extrabold">Encontre seus clipes em todos os eventos</span>
+            <span class="size-12 flex-none" aria-hidden="true"></span>
+          </a>
+        </li>
+
+        <li>
+          <a href={`mailto:${SUPPORT_EMAIL}?subject=Reprize%20no%20meu%20evento`} class={button}>
+            <span class:list={[thumb, 'border-line border']}>
+              <svg viewBox="0 0 24 24" class="text-amber size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 21h8" /><path d="M12 17v4" /><path d="M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3" /><path d="M7 5H4v2a3 3 0 0 0 3 3" />
+              </svg>
+            </span>
+            <span class="flex-1 text-center font-extrabold">Quero o Reprize no meu evento</span>
+            <span class="size-12 flex-none" aria-hidden="true"></span>
+          </a>
+        </li>
+      </ul>
+
+      <!-- Social icons, as link-in-bio pages put them, under the buttons. -->
+      <ul aria-label="Redes sociais" class="mt-8 flex items-center gap-3">
+        <li>
+          <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" class="border-line hover:border-amber hover:text-amber flex size-11 items-center justify-center rounded-full border transition-colors">
+            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+            </svg>
+          </a>
+        </li>
+        <li>
+          <a href={SOCIAL_LINKS.tiktok} target="_blank" rel="noopener noreferrer" aria-label="TikTok" class="border-line hover:border-amber hover:text-amber flex size-11 items-center justify-center rounded-full border transition-colors">
+            <svg viewBox="0 0 24 24" class="size-5" fill="currentColor" aria-hidden="true">
+              <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" />
+            </svg>
+          </a>
+        </li>
+        <li>
+          <a href={`mailto:${SUPPORT_EMAIL}`} aria-label="E-mail" class="border-line hover:border-amber hover:text-amber flex size-11 items-center justify-center rounded-full border transition-colors">
+            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" />
+            </svg>
+          </a>
+        </li>
+      </ul>
+
+      <a href="/" class="mt-10 opacity-70 transition-opacity hover:opacity-100" aria-label="Site do Reprize">
+        <BrandLogo name="palavra" width={123} height={36} class="h-6 w-auto" loading="lazy" />
+      </a>
+    </div>
+  </div>
+</BaseLayout>

@@ -25,9 +25,11 @@ interface Props {
   oneLocale?: boolean;
   /** Leave Vercel Analytics out: the page's path holds a credential (the order page, /orders/<code>). */
   noAnalytics?: boolean;
+  /** A page that stands alone (the link in bio, /links): no site header or footer. */
+  bare?: boolean;
 }
 
-const { locale, title, description, slug = '', noindex = false, jsonLd = [], preloadImage, oneLocale = false, noAnalytics = false } = Astro.props;
+const { locale, title, description, slug = '', noindex = false, jsonLd = [], preloadImage, oneLocale = false, noAnalytics = false, bare = false } = Astro.props;
 const t = useTranslations(locale);
 
 const canonical = getAbsoluteLocaleUrl(locale, slug);
@@ -91,11 +93,11 @@ const ogLocale = { 'pt-BR': 'pt_BR', en: 'en_US' }[locale];
     >
       {t('a11y.skip')}
     </a>
-    <Header locale={locale} slug={oneLocale ? '' : slug} />
+    {!bare && <Header locale={locale} slug={oneLocale ? '' : slug} />}
     <main id="main">
       <slot />
     </main>
-    <Footer locale={locale} />
+    {!bare && <Footer locale={locale} />}
     {!noAnalytics && <Analytics />}
   </body>
 </html>
