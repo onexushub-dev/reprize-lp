@@ -9,10 +9,11 @@
 import { money, quote, type Prices, type PricedGame, type Tier } from '../data/pricing';
 import { openCheckout, resumeOrder } from './event-checkout';
 
-type Clip = { id: string; game: string; n: number; of: number; seconds: number | null };
+/** formats: what this clip is sold as, over its game's choice (null: as the game). */
+type Clip = { id: string; game: string; n: number; of: number; seconds: number | null; formats?: 'both' | 'original' | 'focus' | null };
 type Media = { id: string; cover: string | null; preview: string | null; previewOriginal: string | null };
-/** originalOnly: the game is offered as the original file only (no Modo Foco: Bola), chosen in the Studio. */
-type Game = PricedGame & { name: string; round: string | null; court: string | null; teams: string[]; originalOnly?: boolean };
+/** formats: which files of the game's clips are offered (both, only the original, only the Modo Foco one), chosen in the Studio. */
+type Game = PricedGame & { name: string; round: string | null; court: string | null; teams: string[]; formats?: 'both' | 'original' | 'focus' };
 type Mode = 'focus' | 'original';
 type Data = {
   eventId: string;
@@ -43,6 +44,8 @@ const initials = (t: string) => {
 const teamsOf = (g: Game | undefined) => (g?.teams ?? []).filter(Boolean).join(' x ');
 /** "Quadra A" (a court saved as just "A" reads as a court). */
 const courtOf = (g: Game | undefined) => (!g?.court ? '' : /quadra|court/i.test(g.court) ? g.court : `Quadra ${g.court}`);
+/** How many files a clip of a game sold this way brings. */
+const filesOf = (f: 'both' | 'original' | 'focus' | undefined) => (f === 'original' || f === 'focus' ? 1 : 2);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -190,7 +193,12 @@ export function startEventPage() {
         q.wholeGames.length ? plural(q.wholeGames.length, 'jogo inteiro', 'jogos inteiros') : null,
         q.looseClips.length ? plural(q.looseClips.length, 'clipe', 'clipes') : null,
       ].filter(Boolean);
-      $('[data-cart-count]', cart)!.textContent = `${parts.join(' + ')} · ${picked.size * 2} arquivos`;
+      // Each clip brings the files its game is sold with: 2 (original + Modo Foco) or 1.
+      const files = [...picked].reduce((n, id) => {
+        const c = clips.get(id);
+        return n + filesOf(c?.formats ?? games.get(c?.game ?? '')?.formats);
+      }, 0);
+      $('[data-cart-count]', cart)!.textContent = `${parts.join(' + ')} · ${plural(files, 'arquivo', 'arquivos')}`;
       const total = totalOf(q);
       $('[data-cart-total]', cart)!.textContent = money(total);
       $('[data-cart-full]', cart)!.textContent = q.fullCents > total ? money(q.fullCents) : '';
@@ -464,9 +472,12 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
   let showing = 0;
 
   const active = () => videos[mode];
-  const onlyOriginal = (clip: Clip | null) => !!clip && !!games.get(clip.game)?.originalOnly;
-  const sourceOf = (m: Media | undefined, which: Mode) =>
-    (which === 'focus' ? (onlyOriginal(current) ? null : m?.preview) : m?.previewOriginal) ?? null;
+  const formatsOf = (clip: Clip | null) => (clip ? (clip.formats ?? games.get(clip.game)?.formats ?? 'both') : 'both');
+  const sourceOf = (m: Media | undefined, which: Mode) => {
+    const f = formatsOf(current);
+    if (which === 'focus') return f === 'original' ? null : (m?.preview ?? null);
+    return f === 'focus' ? null : (m?.previewOriginal ?? null);
+  };
 
   function paintViewerCart(clip: Clip, q = quote(picked, data!.games, data!.prices)) {
     const add = $('[data-v-add]');
@@ -474,10 +485,11 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     if (add) {
       add.setAttribute('aria-pressed', String(on));
       $('[data-add-label]', add)!.textContent = on ? 'No carrinho' : 'Adicionar ao carrinho';
-      const only = onlyOriginal(clip);
+      const f = formatsOf(clip);
+      const what = f === 'original' ? 'arquivo original' : f === 'focus' ? 'Modo Foco: Bola' : 'original + Modo Foco';
       $('[data-add-sub]', add)!.textContent = on
-        ? only ? 'Arquivo original' : 'Original + Modo Foco: Bola'
-        : `${money(data!.prices.clipCents)} · ${only ? 'arquivo original' : 'original + Modo Foco'}`;
+        ? f === 'original' ? 'Arquivo original' : f === 'focus' ? 'Modo Foco: Bola' : 'Original + Modo Foco: Bola'
+        : `${money(data!.prices.clipCents)} · ${what}`;
       $('[data-add-cart]', add)?.toggleAttribute('hidden', on);
       $('[data-add-check]', add)?.toggleAttribute('hidden', !on);
     }
@@ -588,13 +600,35 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
 
   function show(clip: Clip) {
     current = clip;
-    const only = onlyOriginal(clip);
-    if (only) mode = 'original';
-    viewer?.toggleAttribute('data-only-original', only);
+    const f = formatsOf(clip);
+    if (f === 'original') mode = 'original';
+    if (f === 'focus') mode = 'focus';
+    viewer?.toggleAttribute('data-only-original', f === 'original');
+    viewer?.toggleAttribute('data-only-focus', f === 'focus');
     const files = $('[data-v-files]');
-    if (files) files.textContent = only ? 'este clipe · arquivo original' : 'este clipe · 2 arquivos';
+    if (files) {
+      files.textContent =
+        f === 'original' ? 'este clipe · arquivo original' : f === 'focus' ? 'este clipe · Modo Foco: Bola' : 'este clipe · 2 arquivos';
+    }
+    // The notes under the player speak of one file or of two, as the game is sold.
+    const one = f !== 'both';
+    const quality = $('[data-v-note-quality]');
+    if (quality) {
+      quality.textContent = `A prévia tem qualidade reduzida para carregamento rápido no site. ${
+        one ? 'O arquivo que você compra vem' : 'Os arquivos que você compra vêm'
+      } em alta qualidade.`;
+    }
+    const sound = $('[data-v-note-sound]');
+    if (sound) sound.textContent = one ? 'O arquivo vem com o som original da gravação.' : 'Os arquivos vêm com o som original da gravação.';
+    const corner = $('[data-v-corner]');
+    if (corner) corner.textContent = one ? 'Você recebe o arquivo em alta qualidade.' : 'Você recebe os arquivos em alta qualidade.';
     const receive = $('[data-v-receive-title]');
-    if (receive) receive.textContent = only ? 'O que você recebe: o arquivo original do clipe' : 'O que você recebe: 2 arquivos por clipe';
+    if (receive) {
+      receive.textContent =
+        f === 'original' ? 'O que você recebe: o arquivo original do clipe'
+        : f === 'focus' ? 'O que você recebe: o clipe no Modo Foco: Bola'
+        : 'O que você recebe: 2 arquivos por clipe';
+    }
     showing++;
     const ask = showing;
     const game = games.get(clip.game);

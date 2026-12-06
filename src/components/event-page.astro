@@ -46,6 +46,17 @@ const soon = upcoming && !showGallery;
 const rounds = gallery ? ([...new Set(gallery.games.map((g) => g.round).filter(Boolean))] as string[]) : [];
 
 const kind = event ? sportLabel[event.sport] : '';
+// What a clip of this event brings, from how its games are sold (Studio: both files, only the original or only the
+// Modo Foco one). Games sold in different ways: "conforme o jogo".
+const offers = new Set((gallery?.games ?? []).flatMap((g) => g.clips.map((c) => c.formats ?? g.formats ?? 'both')));
+const offer = offers.size === 1 ? [...offers][0] : 'mixed';
+const offerShort =
+  offer === 'original' ? 'Arquivo original' : offer === 'focus' ? 'Modo Foco: Bola' : offer === 'mixed' ? 'Original e/ou Modo Foco, conforme o jogo' : 'Original + Modo Foco: Bola';
+const offerLong =
+  offer === 'original' ? 'Cada clipe vem no arquivo original, como foi gravado.'
+  : offer === 'focus' ? 'Cada clipe vem no Modo Foco: Bola.'
+  : offer === 'mixed' ? 'Conforme o jogo, o clipe vem em 2 arquivos (original e Modo Foco: Bola) ou só em um deles.'
+  : 'Cada clipe vem em 2 arquivos: o original e o Modo Foco: Bola.';
 const links = organizerLinks(event?.organizer ?? null);
 const organizerName = event?.organizer?.name?.trim() || '';
 const initials = organizerName
@@ -87,7 +98,7 @@ const data =
           teams: g.teams ?? [],
           clips: g.clips.map((c) => c.id),
           gameCents: g.price_game_cents,
-          originalOnly: g.formats === 'original',
+          formats: g.formats ?? 'both',
         })),
         clips: gallery.games.flatMap((g) =>
           g.clips.map((c, i) => ({
@@ -96,6 +107,7 @@ const data =
             n: i + 1,
             of: g.clips.length,
             seconds: c.duration_ms ? Math.round(c.duration_ms / 1000) : null,
+            formats: c.formats ?? null,
           })),
         ),
         media: gallery.media,
@@ -233,7 +245,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                 {[
                   ['1', 'O Reprize grava os jogos', 'Celulares nas quadras, sem ninguém filmando.'],
                   ['2', 'Cada lance vira clipe', 'Publicados aqui durante o evento.'],
-                  ['3', 'Você acha pelo nome', 'E leva o original e o Modo Foco: Bola.'],
+                  ['3', 'Você acha pelo nome', 'E leva seus lances em alta qualidade.'],
                 ].map(([n, h, p]) => (
                   <div class="border-line bg-surface rounded-2xl border p-5">
                     <span class="font-display text-amber text-4xl font-extrabold">{n}</span>
@@ -251,7 +263,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                     <span class="flex justify-between text-sm"><span class="text-muted">Jogo inteiro</span><strong>{money(priced.prices.gameCents)}</strong></span>
                   )}
                   {tiersLine && <span class="text-amber text-sm font-bold">{tiersLine}</span>}
-                  <span class="text-muted text-xs leading-5">Cada clipe vem em 2 arquivos: o original e o Modo Foco: Bola.</span>
+                  <span class="text-muted text-xs leading-5">{offerLong}</span>
                 </div>
               )}
             </aside>
@@ -304,7 +316,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                     <span class="bg-paper/10 text-paper flex size-11 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold">1</span>
                     <span class="min-w-0">
                       <strong class="block">{money(priced!.prices.clipCents)} por clipe</strong>
-                      <span class="text-muted block text-sm">Original + Modo Foco: Bola</span>
+                      <span class="text-muted block text-sm">{offerShort}</span>
                     </span>
                   </li>
                   {tiers.map((t) => (
@@ -471,7 +483,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                       <button type="button" role="radio" aria-checked="true" data-v-mode="focus">Modo Foco: Bola</button>
                       <button type="button" role="radio" aria-checked="false" data-v-mode="original">Original</button>
                     </div>
-                    <p class="viewer-quality">Esta é só uma prévia.<br />Você recebe os arquivos em alta qualidade.</p>
+                    <p class="viewer-quality">Esta é só uma prévia.<br /><span data-v-corner>Você recebe os arquivos em alta qualidade.</span></p>
                     <p class="viewer-mute">
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></svg>
                       Som original da gravação após a compra
@@ -541,7 +553,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                             <span class="block text-xs leading-5 text-white/85">A câmera segue a bola sozinha. Vertical 9:16, pronto para Reels, Stories e TikTok.</span>
                           </span>
                         </button>
-                        <button type="button" class="receive-card" data-v-mode="original">
+                        <button type="button" class="receive-card" data-v-mode="original" data-v-original-only>
                           <span class="receive-thumb receive-horizontal" data-v-thumb-original aria-hidden="true" />
                           <span>
                             <strong class="block text-sm text-white">Original</strong>
@@ -550,9 +562,8 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                         </button>
                       </div>
                       <ul class="text-muted mt-3 list-disc pl-5 text-sm leading-7">
-                        <li>A prévia tem qualidade reduzida para carregamento rápido no site. Os arquivos que você compra vêm em alta qualidade.</li>
-                        <li>Os arquivos vêm com o som original da gravação.</li>
-                        <li>O link chega por e-mail logo depois do pagamento e abre no app Reprize.</li>
+                        <li data-v-note-quality>A prévia tem qualidade reduzida para carregamento rápido no site. Os arquivos que você compra vêm em alta qualidade.</li>
+                        <li data-v-note-sound>Os arquivos vêm com o som original da gravação.</li>
                       </ul>
                     </div>
                   </div>
@@ -1069,9 +1080,11 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
   }
 
   /* Modo Foco | Original: a sliding pill under the chosen one. */
-  /* A game offered as the original only (chosen in the Studio): no switch, no Modo Foco card. */
+  /* A game offered as one file only (chosen in the Studio): no switch, and only that file's card. */
   .viewer[data-only-original] [data-v-modes],
-  .viewer[data-only-original] [data-v-focus-only] {
+  .viewer[data-only-original] [data-v-focus-only],
+  .viewer[data-only-focus] [data-v-modes],
+  .viewer[data-only-focus] [data-v-original-only] {
     display: none;
   }
   .viewer-modes {

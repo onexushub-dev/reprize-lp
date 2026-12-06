@@ -87,8 +87,8 @@ export type GalleryGame = {
   position: number;
   /** Another camera of a game (filmed by a second phone): its clips are shown in that game. */
   joined_to?: string | null;
-  /** 'original': the site offers only the original file of its clips (no Modo Foco: Bola). Set in the Studio. */
-  formats?: 'both' | 'original';
+  /** Which files of its clips the site offers: both, only the original, or only the Modo Foco one. Set in the Studio. */
+  formats?: 'both' | 'original' | 'focus';
 };
 /** A clip in the event's index: enough to order, count and price it (light: every clip of the event is listed). */
 export type GalleryClip = {
@@ -99,6 +99,8 @@ export type GalleryClip = {
   format: string;
   /** When the play happened: a game's cameras are shown in this order. */
   taken_at?: string | null;
+  /** What this clip is sold as, over its game's choice (null: as the game). */
+  formats?: 'both' | 'original' | 'focus' | null;
 };
 
 /**
@@ -175,9 +177,9 @@ export async function loadGallery(slug: string): Promise<LoadResult> {
       get<GalleryGame[]>(`event_games?event_id=eq.${event.id}&select=${gameCols},joined_to,formats&order=position,name`)
         .catch(() => get<GalleryGame[]>(`event_games?event_id=eq.${event.id}&select=${gameCols},joined_to&order=position,name`))
         .catch(() => get<GalleryGame[]>(`event_games?event_id=eq.${event.id}&select=${gameCols}&order=position,name`)),
-      get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=${clipCols},taken_at&order=position`).catch(() =>
-        get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=${clipCols}&order=position`),
-      ),
+      get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=${clipCols},taken_at,formats&order=position`)
+        .catch(() => get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=${clipCols},taken_at&order=position`))
+        .catch(() => get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=${clipCols}&order=position`)),
     ]);
     const shown = foldCameras(games, clips).filter((g) => g.clips.length > 0);
     const first = shown.flatMap((g) => g.clips.map((c) => c.id)).slice(0, CLIP_PAGE);
