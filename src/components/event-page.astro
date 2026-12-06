@@ -60,6 +60,7 @@ const organizerLogo = mediaUrl(event?.organizer?.logo);
 const tiers = [...(priced?.prices.tiers ?? [])].filter((t) => t.min > 1 && t.pct > 0).sort((a, b) => a.min - b.min);
 const gamePrice = priced?.prices.gameCents ?? null;
 const showDeals = !!gallery?.selling && (tiers.length > 0 || !!gamePrice);
+const tiersLine = tiers.map((t) => `${t.pct}% off a partir de ${t.min} clipes`).join(' · ');
 
 const title = event ? `${event.name} · Clipes | Reprize` : 'Evento não encontrado | Reprize';
 const description = event
@@ -126,8 +127,8 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
       </section>
     ) : (
       <>
-        <div class="mx-auto max-w-7xl px-4 pt-5 sm:px-6 sm:pt-7">
-          <nav aria-label="Você está em" class="text-muted flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6 sm:pt-7">
+          <nav aria-label="Você está em" class="text-muted flex flex-wrap items-center gap-2 text-sm font-semibold max-md:hidden">
             <a href="/eventos" class="hover:text-amber">Eventos</a>
             <span aria-hidden="true">/</span>
             <a href={`/eventos?esporte=${event.sport}`} class="hover:text-amber">{kind}</a>
@@ -135,14 +136,14 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
             <span class="text-paper truncate">{event.name}</span>
           </nav>
 
-          <section class="theme-dark border-line relative mt-4 overflow-hidden rounded-3xl border bg-[#141414]">
+          <section class="theme-dark border-line relative mt-4 overflow-hidden rounded-3xl border bg-[#141414] max-md:mt-0">
             {heroCover ? (
               <img src={heroCover} alt="" class="absolute inset-0 h-full w-full object-cover" fetchpriority="high" />
             ) : (
               <SportCover sport={event.sport} variant="wide" />
             )}
             <div class="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/10" aria-hidden="true" />
-            <div class="relative flex min-h-[300px] flex-col justify-end gap-5 p-5 sm:min-h-[400px] sm:flex-row sm:items-end sm:p-9">
+            <div class="relative flex min-h-[220px] flex-col justify-end gap-5 p-5 sm:min-h-[400px] sm:flex-row sm:items-end sm:p-9">
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                   {upcoming && <span class="bg-amber rounded-full px-3 py-1 text-xs font-extrabold tracking-wider text-[#0a0a0a] uppercase">Em breve</span>}
@@ -265,13 +266,29 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
             </section>
             )}
 
+            <div class="max-md:flex max-md:flex-col">
+            {showGallery && gallery.selling && priced && priced.prices.clipCents > 0 && (
+              <p class="text-muted mt-5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 px-4 text-sm md:hidden">
+                <b class="text-paper text-[15px] whitespace-nowrap">{money(priced.prices.clipCents)} por clipe</b>
+                {tiersLine && <span class="text-amber font-bold">{tiersLine}</span>}
+                {gamePrice && <span class="text-paper font-bold whitespace-nowrap">Jogo inteiro {money(gamePrice)}</span>}
+                <span>Original + Modo Foco: Bola em cada clipe.</span>
+              </p>
+            )}
             {showGallery && (
-              <section class="mx-auto mt-8 max-w-7xl px-4 sm:px-6">
-                <div class="border-line bg-surface rounded-3xl border p-5 sm:p-7">
-                  <h2 class="text-3xl font-extrabold sm:text-4xl">Ache seus clipes</h2>
-                  <form class="mt-4 flex gap-2" role="search" data-search-form>
+              <section class="mx-auto mt-8 max-w-7xl px-4 max-md:contents sm:px-6">
+                <div class="border-line bg-surface rounded-3xl border p-5 max-md:contents sm:p-7">
+                  <h2 class="text-3xl font-extrabold max-md:order-1 max-md:mt-6 max-md:scroll-mt-[73px] max-md:px-4 max-sm:text-2xl sm:text-4xl" data-find-title>Ache seus clipes</h2>
+                  <form
+                    class:list={[
+                      'mt-4 flex gap-2 max-md:sticky max-md:top-[65px] max-md:z-30 max-md:order-2 max-md:mt-2 max-md:h-16 max-md:items-center max-md:bg-ink/95 max-md:px-4 max-md:backdrop-blur-md sm:max-md:top-[77px]',
+                      rounds.length < 2 && 'max-md:border-line max-md:border-b',
+                    ]}
+                    role="search"
+                    data-search-form
+                  >
                     <label class="sr-only" for="gallery-search">Seu nome</label>
-                    <div class="border-line bg-ink focus-within:border-amber flex min-w-0 flex-1 items-center gap-2 rounded-2xl border px-4 transition-colors">
+                    <div class="border-line bg-ink focus-within:border-amber flex min-w-0 flex-1 items-center gap-2 rounded-2xl border px-4 transition-colors max-md:h-12 max-md:rounded-full max-md:bg-surface">
                       <svg viewBox="0 0 24 24" class="text-muted size-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                       <input
                         id="gallery-search"
@@ -279,25 +296,25 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                         autocomplete="off"
                         enterkeyhint="search"
                         placeholder="Seu nome, seu time ou o @"
-                        class="placeholder:text-muted min-w-0 flex-1 bg-transparent py-3.5 text-base outline-none"
+                        class="placeholder:text-muted min-w-0 flex-1 bg-transparent py-3.5 text-base outline-none max-md:h-full max-md:py-0"
                         data-search
                       />
                       <span class="spinner hidden size-5 shrink-0" data-search-busy aria-hidden="true" />
                     </div>
-                    <button type="submit" class="bg-amber text-ink rounded-2xl px-5 font-extrabold sm:px-7">Buscar</button>
+                    <button type="submit" class="bg-amber text-ink rounded-2xl px-5 font-extrabold max-md:hidden sm:px-7">Buscar</button>
                   </form>
-                  <div class="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-1 text-sm">
+                  <div class="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-1 text-sm max-md:order-4 max-md:mt-2 max-md:px-4">
                     <p class="text-muted min-h-5" data-search-note aria-live="polite">
                       {plural(clipCount, 'clipe', 'clipes')} em {plural(gallery.games.length, 'jogo', 'jogos')}
                     </p>
-                    <p class="text-muted sm:text-right">Pelo seu nome, pelo seu time ou pelo @ do Instagram.</p>
+                    <p class="text-muted max-md:hidden sm:text-right">Pelo seu nome, pelo seu time ou pelo @ do Instagram.</p>
                   </div>
                 </div>
               </section>
             )}
 
             {showGallery && showDeals && (
-              <section class="mx-auto mt-6 max-w-7xl px-4 sm:px-6" aria-labelledby="deals-title">
+              <section class="mx-auto mt-6 max-w-7xl px-4 max-md:hidden sm:px-6" aria-labelledby="deals-title">
                 <h2 id="deals-title" class="text-muted text-xs font-extrabold tracking-[0.2em] uppercase">Descontos deste evento</h2>
                 <ul class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
                   <li class="border-line bg-surface flex items-center gap-3 rounded-2xl border p-4">
@@ -332,7 +349,12 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
             )}
 
             {rounds.length > 1 && (
-              <div class="mx-auto mt-5 flex max-w-7xl gap-2 overflow-x-auto px-4 pb-1 sm:px-6" role="group" aria-label="Filtrar por fase" data-rounds>
+              <div
+                class="rounds max-md:border-line mx-auto mt-5 flex max-w-7xl gap-2 overflow-x-auto px-4 pb-1 max-md:sticky max-md:top-[129px] max-md:z-30 max-md:order-3 max-md:mt-0 max-md:w-full max-md:border-b max-md:bg-ink/95 max-md:py-2 max-md:backdrop-blur-md sm:px-6 sm:max-md:top-[141px]"
+                role="group"
+                aria-label="Filtrar por fase"
+                data-rounds
+              >
                 <button type="button" class="round-chip" aria-pressed="true" data-round="">Todos</button>
                 {rounds.map((r) => (
                   <button type="button" class="round-chip" aria-pressed="false" data-round={r}>{r}</button>
@@ -340,7 +362,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
               </div>
             )}
 
-            <section class="mx-auto max-w-7xl px-4 pt-6 pb-44 sm:px-6">
+            <section class="mx-auto max-w-7xl px-4 pt-6 pb-44 max-md:order-5 max-md:w-full sm:px-6">
               {!showGallery ? (
                 <p class="border-line bg-surface text-paper/80 rounded-3xl border px-6 py-16 text-center">
                   Os clipes aparecem aqui ao longo do evento. Volte daqui a pouco.
@@ -369,6 +391,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                 <button type="button" class="text-amber mt-4 font-extrabold hover:underline" data-search-clear>Ver todos os clipes</button>
               </div>
             </section>
+            </div>
 
             {gallery.selling && (
               <div class="fixed inset-x-0 bottom-0 z-40 translate-y-[120%] p-3 transition-transform duration-300 sm:p-4" data-cart aria-live="polite">
@@ -679,6 +702,15 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     background: #ffb000;
     border-color: #ffb000;
     color: #0a0a0a;
+  }
+
+  @media (max-width: 767px) {
+    .rounds {
+      scrollbar-width: none;
+    }
+    .rounds::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   /* Wide screens: the + in a round button at the top (the face and the cart icon are for phones). */

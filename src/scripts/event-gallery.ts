@@ -985,7 +985,9 @@ ${c.seconds ? `<span class="clip-dur absolute bottom-1.5 left-1.5 rounded-md bg-
   if (wanted && input) {
     input.value = wanted;
     void search(wanted);
-    $('[data-search-form]')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+    // On phones the form sits in the bar pinned under the header: scroll to the heading above it instead.
+    const target = matchMedia('(max-width: 767px)').matches ? $('[data-find-title]') : $('[data-search-form]');
+    target?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
     history.replaceState(null, '', location.pathname);
   }
   const asked0 = new URLSearchParams(location.search).get('clipe');
