@@ -174,7 +174,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                         href={l.href}
                         target={l.key === 'email' ? undefined : '_blank'}
                         rel="noopener nofollow"
-                        class="hover:text-amber inline-flex items-center gap-1.5 text-sm font-bold text-white/80 transition-colors"
+                        class="hover:text-amber inline-flex items-center gap-1.5 text-sm font-bold text-white/80 transition-colors max-md:-my-3 max-md:py-3"
                       >
                         {l.key === 'instagram' && (
                           <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" /></svg>
@@ -188,7 +188,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                   </div>
                 )}
               </div>
-              <button type="button" class={`${pill} shrink-0 self-start border-white/40 text-white sm:self-auto`} data-share-event>
+              <button type="button" class={`${pill} shrink-0 self-start border-white/40 text-white max-md:min-h-11 sm:self-auto`} data-share-event>
                 <svg viewBox="0 0 24 24" class="size-[18px]" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
                 Compartilhar
               </button>
@@ -396,7 +396,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                   </div>
                   <button
                     type="button"
-                    class="text-muted hover:text-paper hover:border-paper border-line flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors"
+                    class="text-muted hover:text-paper hover:border-paper border-line flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors md:size-10"
                     aria-label="Limpar a escolha"
                     title="Limpar a escolha"
                     data-cart-clear
@@ -423,7 +423,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                   <h2 id="checkout-title" class="text-lg font-extrabold">Pagamento</h2>
                   <button
                     type="button"
-                    class="text-muted hover:text-paper hover:border-paper border-line flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors"
+                    class="text-muted hover:text-paper hover:border-paper border-line flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors md:size-10"
                     aria-label="Fechar"
                     title="Fechar"
                     data-checkout-close
@@ -679,6 +679,89 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     background: #ffb000;
     border-color: #ffb000;
     color: #0a0a0a;
+  }
+
+  /* Wide screens: the + in a round button at the top (the face and the cart icon are for phones). */
+  .pick-face {
+    display: contents;
+  }
+  .pick .pick-cart {
+    display: none;
+  }
+
+  /* Phones: a 48 px tap area in the card's bottom corner; the visible 30 px square (a cart, a check once picked)
+     lines up with the duration chip. */
+  @media (max-width: 767px) {
+    .clip-dur {
+      left: 6px;
+      bottom: 6px;
+      display: grid;
+      place-items: center;
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      background: rgba(10, 10, 10, 0.72);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .pick {
+      top: auto;
+      right: 0;
+      bottom: 0;
+      width: 48px;
+      height: 48px;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 0 6px 6px 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .pick:hover,
+    [data-clip].is-picked .pick {
+      transform: none;
+      background: none;
+      color: #fff;
+    }
+    .pick-face {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      background: rgba(10, 10, 10, 0.72);
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+    [data-clip].is-picked .pick-face {
+      border-color: #ffb000;
+      background: #ffb000;
+      color: #0a0a0a;
+    }
+    /* The +/check drawing only once picked (the check); before that, the cart. */
+    .pick .pick-mark {
+      display: none;
+    }
+    [data-clip].is-picked .pick .pick-mark {
+      display: block;
+    }
+    .pick .pick-cart {
+      display: block;
+    }
+    .pick svg {
+      width: 18px;
+      height: 18px;
+    }
+    .round-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding-top: 0;
+      padding-bottom: 0;
+    }
   }
 
   /* A game's scoreboard: the 2 teams face to face, phase and court between them, the whole game to buy at the side. */
