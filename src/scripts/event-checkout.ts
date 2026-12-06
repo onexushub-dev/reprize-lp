@@ -14,6 +14,7 @@ import type { StripeEmbeddedCheckout } from '@stripe/stripe-js';
 
 import { money } from '../data/pricing.ts';
 import { applyAnswer, isCode, type Buyer, type BuyerOrder, loadBuyer, orderForEvent, saveBuyer } from './buyer-store.ts';
+import { track } from './funnel.ts';
 import { renderOrder, type OrderAnswer } from './order-view.ts';
 
 // ---- Pure ---------------------------------------------------------------------------------------------------------
@@ -272,7 +273,7 @@ function landed(p: Panel, step: Exclude<Step, { kind: 'wait' } | { kind: 'ask' }
   show(p, 'order');
   // Only the wait that saw the payment shows "Pagamento confirmado"; a later look is the plain order.
   const justPaid = step.kind === 'paid' && linkState !== 'paid';
-  renderOrder(p.order, step.answer, { eventSlug: hooks.eventSlug, justPaid });
+  renderOrder(p.order, step.answer, { eventSlug: hooks.eventSlug, justPaid, code });
   if (step.kind === 'paid') {
     // The receipt's address, to come back to the downloads from another device.
     p.page.href = `/orders/${code}`;
@@ -399,6 +400,7 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
         // shows below it; landed() takes the form away once the order is paid (or over), and closing the panel too.
         // Sent: from now on a reload opens the wait again.
         keepCode(a.eventId, opened.code, true);
+        track('checkout_sent', { event: a.eventSlug ?? '' });
         startWaiting(p, WAIT_LIMIT_MS, PIX_HINT_AFTER_MS);
       },
     });

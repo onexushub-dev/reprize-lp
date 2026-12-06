@@ -56,7 +56,7 @@ const eventSlug = (view as { event?: { slug?: string } }).event?.slug;
     // Remembers the order (and the purchase e-mail) on this device, for Meus clipes.
     const remember = (answer: OrderAnswer) => saveBuyer(applyAnswer(loadBuyer(), code, answer, {}, new Date()));
     const first = JSON.parse(data.textContent ?? '{}') as OrderAnswer;
-    renderOrder(root, first);
+    renderOrder(root, first, { code });
     if (data.dataset.remember === 'true') remember(first);
     let renderedAt = Date.now();
     // Download links last 15 minutes: on coming back to the page after 10, ask for fresh ones.
@@ -67,7 +67,7 @@ const eventSlug = (view as { event?: { slug?: string } }).event?.slug;
         // Only an answer the server gave: a rate limit or an error leaves the page and the stored order as they are.
         const answer = serverAnswer(response.status, await response.json().catch(() => null));
         if (!response.ok || !answer) return;
-        renderOrder(root, answer);
+        renderOrder(root, answer, { code });
         renderedAt = Date.now();
         remember(answer);
       } catch {

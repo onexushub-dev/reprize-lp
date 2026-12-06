@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/base-layout.astro';
 import SportCover from './sport-cover.astro';
 import { CLIP_PAGE, mediaUrl, organizerLinks, pricesOf, sportLabel, type LoadResult } from '../data/events';
 import { money } from '../data/pricing';
+import { SUPPORT_EMAIL } from '../i18n/ui';
 
 // An event's page, reprizeapp.com/eventos/<slug> (design: "Site de eventos Reprize", version A): the games the Reprize
 // team published, their clips in a grid (8 a row on wide screens) that grows as the visitor scrolls, a search by
@@ -200,6 +201,16 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                   </div>
                 )}
               </div>
+              {showGallery && (
+                <button
+                  type="button"
+                  class="bg-amber text-ink inline-flex min-h-[52px] shrink-0 items-center justify-center gap-2 self-stretch rounded-2xl px-6 text-base font-extrabold shadow-lg shadow-black/40 transition-[filter] hover:brightness-110 sm:self-auto"
+                  data-find-me
+                >
+                  <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                  Achar meus clipes
+                </button>
+              )}
               <button type="button" class={`${pill} shrink-0 self-start border-white/40 text-white sm:self-auto`} data-share-event>
                 <svg viewBox="0 0 24 24" class="size-[18px]" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
                 Compartilhar
@@ -378,6 +389,10 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
               <div class="hidden py-16 text-center" data-nothing>
                 <p class="text-paper/85 text-lg font-bold">Nenhum clipe com esse nome.</p>
                 <p class="text-muted mt-1">Tente só o primeiro nome, o sobrenome ou o @ do Instagram.</p>
+                <div class="mx-auto mt-6 hidden max-w-xl text-left" data-nothing-games>
+                  <p class="text-muted text-xs font-extrabold tracking-[0.2em] uppercase">Procure pelo seu jogo</p>
+                  <ul class="mt-3 flex flex-col gap-2" data-nothing-list></ul>
+                </div>
                 <button type="button" class="text-amber mt-4 font-extrabold hover:underline" data-search-clear>Ver todos os clipes</button>
               </div>
             </section>
@@ -421,12 +436,69 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                     data-cart-buy
                   >
                     <span class="spinner hidden size-4" aria-hidden="true" data-buy-busy />
-                    <span data-buy-label>Ir para o carrinho</span>
+                    <span data-buy-label>Ver carrinho</span>
                     <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-buy-arrow><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                   </button>
                 </div>
                 <p class="bg-surface border-line mx-auto mt-2 hidden max-w-3xl rounded-2xl border px-4 py-2 text-center text-sm" data-cart-message></p>
               </div>
+            )}
+
+            {gallery.selling && (
+              <dialog class="checkout bg-surface text-paper border-line" aria-labelledby="review-title" data-review>
+                <div class="checkout-head">
+                  <h2 id="review-title" class="text-lg font-extrabold">Seu carrinho</h2>
+                  <button
+                    type="button"
+                    class="text-muted hover:text-paper hover:border-paper border-line flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors"
+                    aria-label="Fechar"
+                    title="Fechar"
+                    data-review-close
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
+                </div>
+                <div class="checkout-body flex flex-col gap-3">
+                  <div class="border-amber/50 bg-amber/15 rounded-2xl border px-4 py-3 text-sm leading-6" hidden data-review-swap></div>
+                  <ul class="flex flex-col" data-review-list></ul>
+                  <div class="border-amber/50 bg-amber/10 flex items-center gap-3 rounded-2xl border px-4 py-3" hidden data-review-offer>
+                    <p class="text-amber flex-1 text-sm leading-5 font-bold" data-review-offer-text></p>
+                    <button type="button" class="bg-amber text-ink min-h-11 shrink-0 rounded-xl px-4 text-sm font-extrabold" data-review-offer-add>Adicionar</button>
+                  </div>
+                  <details class="border-line rounded-2xl border px-4 py-3 text-sm">
+                    <summary class="cursor-pointer font-bold">O que eu recebo?</summary>
+                    <p class="text-muted mt-2 leading-6">{offerLong} Em alta qualidade, sem marca d'água, com o som original. Liberados assim que o pagamento cai.</p>
+                  </details>
+                  <details class="border-line rounded-2xl border px-4 py-3 text-sm">
+                    <summary class="cursor-pointer font-bold">Até quando posso salvar?</summary>
+                    <p class="text-muted mt-2 leading-6">O prazo aparece na página do pedido, que abre na hora e também chega no recibo do Stripe, no seu e-mail. Neste aparelho, os clipes ficam em Meus clipes.</p>
+                  </details>
+                  <details class="border-line rounded-2xl border px-4 py-3 text-sm">
+                    <summary class="cursor-pointer font-bold">E se o arquivo der problema?</summary>
+                    <p class="text-muted mt-2 leading-6">Fale com a gente em <a class="text-amber font-bold underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> com o e-mail da compra, que a gente resolve.</p>
+                  </details>
+                </div>
+                <div class="review-foot border-line border-t">
+                  <div class="flex items-baseline justify-between gap-3">
+                    <span class="font-bold">Total</span>
+                    <span class="text-right"><s class="text-muted mr-2 text-sm" data-review-full></s><span class="text-2xl font-extrabold" data-review-total></span></span>
+                  </div>
+                  <p class="text-muted mt-0.5 text-right text-sm" data-review-meta></p>
+                  <button
+                    type="button"
+                    class="bg-amber text-ink mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 text-lg font-extrabold shadow-lg shadow-amber/20 transition-[filter] hover:brightness-110 disabled:opacity-70"
+                    data-review-pay
+                  >
+                    <span class="spinner hidden size-4" aria-hidden="true" data-review-busy />
+                    <span data-review-pay-label>Pagar</span>
+                  </button>
+                  <p class="bg-ink border-line mt-2 hidden rounded-2xl border px-4 py-2 text-center text-sm" data-review-message></p>
+                  <ul class="text-muted mt-3 flex flex-col gap-1 text-center text-xs leading-5">
+                    <li>Pagamento seguro pelo Stripe, com Pix ou cartão</li>
+                    <li>Arquivos em alta, sem marca d'água, na hora</li>
+                  </ul>
+                </div>
+              </dialog>
             )}
 
             {gallery.selling && (
@@ -535,7 +607,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                         </button>
                         <div class="viewer-after-add hidden gap-2" data-v-after>
                           <button type="button" class="viewer-go flex-1" data-v-go>
-                            Ir para o carrinho
+                            Ver carrinho
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                           </button>
                           <button type="button" class="viewer-remove" data-v-unpick>Remover</button>
@@ -945,6 +1017,38 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
     min-height: 24rem;
     border-radius: 1rem;
     overflow: hidden;
+  }
+
+  /* The cart drawer's total and pay button stay at the bottom while its list scrolls. */
+  .review-foot {
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  /* "Jogo inteiro · 13 clipes · R$ 19,90" under each game's scoreboard. */
+  .board-whole {
+    display: flex;
+    width: 100%;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    border: 1px solid rgba(255, 176, 0, 0.5);
+    border-radius: 0.875rem;
+    background: rgba(255, 176, 0, 0.1);
+    color: var(--color-amber, #ffb000);
+    font-size: 0.875rem;
+    font-weight: 800;
+    transition: background-color 0.2s;
+  }
+
+  .board-whole:hover {
+    background: rgba(255, 176, 0, 0.18);
+  }
+
+  .board-whole[aria-pressed='true'] {
+    background: var(--color-amber, #ffb000);
+    color: #0a0a0a;
   }
 
   @media (min-width: 640px) {

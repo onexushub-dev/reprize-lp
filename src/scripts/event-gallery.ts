@@ -6,8 +6,11 @@
  * between Modo Foco: Bola and the original; a shield that blurs the pictures when a screenshot may be on its way; and,
  * before the event starts, the countdown with "Pôr na agenda".
  */
-import { money, quote, type Prices, type PricedGame, type Tier } from '../data/pricing';
+import { completeGames, gameOffer, gamePriceOf, money, quote, type Prices, type PricedGame, type Tier } from '../data/pricing';
+import { reviewOf } from './cart-review';
+import { loadCart, saveCart } from './cart-store';
 import { openCheckout, resumeOrder } from './event-checkout';
+import { track } from './funnel';
 
 /** formats: what this clip is sold as, over its game's choice (null: as the game). */
 type Clip = { id: string; game: string; n: number; of: number; seconds: number | null; formats?: 'both' | 'original' | 'focus' | null };
@@ -163,12 +166,14 @@ export function startEventPage() {
   // Every clip in the page's order: games in their order, clips in theirs.
   const all = data.games.flatMap((g) => g.clips.filter((id) => clips.has(id)));
 
-  // Picks: kept for the visit (sessionStorage), per event; clips the team removed meanwhile are dropped.
-  const storeKey = `reprize-cart-${data.eventId}`;
-  const picked = new Set<string>();
-  try {
-    for (const id of JSON.parse(sessionStorage.getItem(storeKey) ?? '[]')) if (clips.has(id)) picked.add(id);
-  } catch {}
+  // The cart: kept on the device for 30 days, per event (cart-store.ts); clips the team removed meanwhile are dropped.
+  // `chosen` are the clips picked one by one, `auto` the games completed because the whole game cost the same or
+  // less, `keep` the games the buyer asked to keep clip by clip.
+  const cartState = loadCart(data.eventId, (id) => clips.has(id), (id) => games.has(id));
+  const picked = cartState.picked;
+  const { chosen, auto, keep } = cartState;
+  const priced = data.games as PricedGame[];
+  const teamsLabel = (g: Game | undefined) => teamsOf(g) || g?.name || 'este jogo';
 
   const cart = $('[data-cart]');
   let current: Clip | null = null;
@@ -179,10 +184,7 @@ export function startEventPage() {
 
   function render() {
     $$('[data-pick]').forEach((b) => paintPick(b));
-    for (const g of data!.games) {
-      const allIn = g.clips.every((c) => picked.has(c));
-      $(`[data-whole="${g.id}"]`)?.setAttribute('aria-pressed', String(allIn));
-    }
+    for (const g of data!.games) paintWhole(g);
     const q = quote(picked, data!.games, data!.prices);
     if (cart) {
       // An order kept for this event leaves its link ("Ver meus clipes") in view even with the cart empty.
@@ -203,12 +205,58 @@ export function startEventPage() {
       $('[data-cart-total]', cart)!.textContent = money(total);
       $('[data-cart-full]', cart)!.textContent = q.fullCents > total ? money(q.fullCents) : '';
       $('[data-cart-off]', cart)!.textContent = q.tier ? ` · ${q.tier.pct}% off` : '';
-      $('[data-cart-nudge]', cart)!.textContent = nudge(q.looseClips.length, data!.prices.tiers, q.tier);
+      $('[data-cart-nudge]', cart)!.textContent = offerText() || nudge(q.looseClips.length, data!.prices.tiers, q.tier);
     }
     if (current) paintViewerCart(current, q);
-    try {
-      sessionStorage.setItem(storeKey, JSON.stringify([...picked]));
-    } catch {}
+    if (review?.open) paintReview();
+    saveCart(data!.eventId, cartState);
+  }
+
+  /** "Por mais R$ 4,93, leve os 13 clipes de Lobos x Leão": the game the cart is closest to, or ''. */
+  function offerText(): string {
+    const o = gameOffer(picked, priced, data!.prices, keep);
+    if (!o) return '';
+    return `Por mais ${money(o.extraCents)}, leve os ${o.clips} clipes de ${teamsLabel(games.get(o.game))}`;
+  }
+
+  /** The scoreboard's "Jogo inteiro" button of a game, wherever it is drawn. */
+  function paintWhole(g: Game) {
+    const allIn = g.clips.length > 0 && g.clips.every((c) => picked.has(c));
+    const price = gamePriceOf(g, data!.prices);
+    $$(`[data-whole="${g.id}"]`).forEach((b) => {
+      b.setAttribute('aria-pressed', String(allIn));
+      b.textContent = allIn
+        ? 'Jogo inteiro no carrinho ✓'
+        : `Jogo inteiro · ${plural(g.clips.length, 'clipe', 'clipes')} · ${money(price ?? 0)}`;
+    });
+  }
+
+  /**
+   * After a clip goes in: each game whose whole price is the same or less than its clips now goes in whole, and the
+   * buyer is told why. Returns the completed games.
+   */
+  function completeCheaper(inViewer = false): string[] {
+    const r = completeGames(picked, priced, data!.prices, keep);
+    if (!r.completed.length) return [];
+    for (const id of r.picked) picked.add(id);
+    for (const g of r.completed) {
+      auto.add(g);
+      track('game_completed', { event: data!.slug });
+    }
+    const g = games.get(r.completed[0]!);
+    const price = g ? gamePriceOf(g, data!.prices) : null;
+    toast(`Ficou mais barato: o jogo inteiro (${plural(g?.clips.length ?? 0, 'clipe', 'clipes')}) por ${money(price ?? 0)}`, inViewer);
+    return r.completed;
+  }
+
+  /** "Prefiro só os meus clipes": a completed game goes back to the clips the buyer picked, and stays so. */
+  function keepClipByClip(gameId: string) {
+    const g = games.get(gameId);
+    if (!g) return;
+    for (const c of g.clips) if (!chosen.has(c)) picked.delete(c);
+    auto.delete(gameId);
+    keep.add(gameId);
+    render();
   }
 
   function paintPick(b: HTMLElement) {
@@ -220,10 +268,23 @@ export function startEventPage() {
     b.closest('[data-clip]')?.classList.toggle('is-picked', on);
   }
 
-  function toggleClip(id: string): boolean {
+  function toggleClip(id: string, inViewer = false): boolean {
     const on = !picked.has(id);
-    if (on) picked.add(id);
-    else picked.delete(id);
+    const gameId = clips.get(id)?.game ?? '';
+    if (on) {
+      picked.add(id);
+      chosen.add(id);
+      track('cart_add', { event: data!.slug });
+      completeCheaper(inViewer);
+    } else {
+      picked.delete(id);
+      chosen.delete(id);
+      // Taking one clip out of a game completed for the buyer: they want their own clips, not the game.
+      if (auto.has(gameId)) {
+        keepClipByClip(gameId);
+        return on;
+      }
+    }
     render();
     return on;
   }
@@ -232,8 +293,18 @@ export function startEventPage() {
     const game = games.get(id);
     if (!game) return false;
     const allIn = game.clips.every((c) => picked.has(c));
-    for (const c of game.clips) if (allIn) picked.delete(c);
-    else picked.add(c);
+    for (const c of game.clips) {
+      if (allIn) {
+        picked.delete(c);
+        chosen.delete(c);
+      } else {
+        picked.add(c);
+        chosen.add(c);
+      }
+    }
+    auto.delete(id);
+    keep.delete(id);
+    if (!allIn) track('whole_game_add', { event: data!.slug });
     render();
     return !allIn;
   }
@@ -295,8 +366,13 @@ export function startEventPage() {
 ${side(teams[1], 1)}</h2>`
         : `<div class="board-solo">${g.round && !roundInName ? `<span class="board-label">${esc(g.round)}</span>` : ''}<h2 class="board-title">${esc(g.name)}</h2>
 ${teams.length ? `<p class="board-teams">${esc(teams.join(' x '))}</p>` : ''}<span class="board-meta">${esc(meta)}</span></div>`
-    }</div><ul class="clip-grid mt-4" data-game-list></ul>`;
+    }</div>${
+      data!.selling && gamePriceOf(g, data!.prices) !== null
+        ? `<button type="button" class="board-whole" aria-pressed="false" data-whole="${esc(g.id)}"></button>`
+        : ''
+    }<ul class="clip-grid mt-4" data-game-list></ul>`;
     grid!.append(article);
+    paintWhole(g);
     return article;
   }
 
@@ -386,14 +462,65 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
   const initialNote = note?.textContent ?? '';
   let hits: Set<string> | null = null;
   let round = '';
+  // A game picked from "Procure pelo seu jogo" when the name found nothing.
+  let gameOnly: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let asked = 0;
+  const searchKey = `reprize-search-${data.eventId}`;
+  const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   function applyFilters() {
-    order = all.filter((id) => (!hits || hits.has(id)) && (!round || games.get(clips.get(id)!.game)?.round === round));
+    order = all.filter(
+      (id) =>
+        (!hits || hits.has(id)) &&
+        (!round || games.get(clips.get(id)!.game)?.round === round) &&
+        (!gameOnly || clips.get(id)!.game === gameOnly),
+    );
     nothing?.classList.toggle('hidden', !hits || order.length > 0);
     restart();
     return order.length;
+  }
+
+  /** A name the team did not tag: the games whose teams match a word of it, so the search never ends empty. */
+  function showTeamGames(text: string) {
+    const box = $('[data-nothing-games]');
+    const list = $('[data-nothing-list]');
+    if (!box || !list) return;
+    const words = fold(text).split(/\s+/).filter((w) => w.length >= 3);
+    const found = data!.games.filter((g) => {
+      const where = fold([g.name, ...(g.teams ?? [])].join(' '));
+      return words.some((w) => where.includes(w));
+    });
+    const shown = (found.length ? found : data!.games).slice(0, 8);
+    list.replaceChildren(
+      ...shown.map((g) => {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'border-line bg-surface hover:border-amber flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border px-4 py-2 text-left transition-colors';
+        b.dataset.onlyGame = g.id;
+        const name = document.createElement('span');
+        name.className = 'font-extrabold';
+        name.textContent = teamsLabel(g);
+        const meta = document.createElement('span');
+        meta.className = 'text-muted shrink-0 text-sm';
+        meta.textContent = [g.round, plural(g.clips.length, 'clipe', 'clipes')].filter(Boolean).join(' · ');
+        b.append(name, meta);
+        li.append(b);
+        return li;
+      }),
+    );
+    box.classList.toggle('hidden', shown.length === 0);
+  }
+
+  function showOnlyGame(id: string) {
+    const g = games.get(id);
+    if (!g) return;
+    hits = null;
+    gameOnly = id;
+    applyFilters();
+    if (note) note.textContent = `Mostrando ${teamsLabel(g)}`;
+    $('[data-grid]')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
   }
 
   async function search(text: string) {
@@ -401,8 +528,9 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     if (text.length < 2) {
       busy?.classList.add('hidden');
       if (note) note.textContent = initialNote;
-      if (hits) {
+      if (hits || gameOnly) {
         hits = null;
+        gameOnly = null;
         applyFilters();
       }
       return;
@@ -414,7 +542,17 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
       if (ask !== asked) return;
       const found: { clip_id: string; game_id: string }[] = answer.hits ?? [];
       hits = new Set(found.map((h) => h.clip_id));
+      gameOnly = null;
       const count = applyFilters();
+      if (count) {
+        try {
+          localStorage.setItem(searchKey, text);
+        } catch {}
+        $('[data-nothing-games]')?.classList.add('hidden');
+      } else {
+        showTeamGames(text);
+      }
+      track(count ? 'search_found' : 'search_empty', { event: data!.slug });
       const inGames = new Set(order.map((id) => clips.get(id)!.game)).size;
       if (note) {
         note.innerHTML = '';
@@ -444,8 +582,20 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
   });
   $('[data-search-clear]')?.addEventListener('click', () => {
     if (input) input.value = '';
+    try {
+      localStorage.removeItem(searchKey);
+    } catch {}
     void search('');
     input?.focus();
+  });
+  $('[data-nothing-list]')?.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-only-game]');
+    if (b) showOnlyGame(b.dataset.onlyGame!);
+  });
+  // The cover's "Achar meus clipes": straight to the search, keyboard open.
+  $('[data-find-me]')?.addEventListener('click', () => {
+    $('[data-search-form]')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+    input?.focus({ preventScroll: true });
   });
   $$('[data-round]').forEach((chip) =>
     chip.addEventListener('click', () => {
@@ -510,7 +660,7 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     }
     const n = $('[data-v-nudge]');
     if (n) {
-      const text = picked.size ? nudge(q.looseClips.length, data!.prices.tiers, q.tier) : '';
+      const text = picked.size ? offerText() || nudge(q.looseClips.length, data!.prices.tiers, q.tier) : '';
       const have = picked.size ? `Você já tem ${plural(picked.size, 'clipe', 'clipes')}. ` : '';
       n.textContent = text ? `${have}${text}.` : q.tier ? `${have}${q.tier.pct}% de desconto aplicado.` : '';
       n.classList.toggle('hidden', !n.textContent);
@@ -724,6 +874,7 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     const clip = clips.get(id);
     if (!clip || !viewer) return;
     show(clip);
+    track('clip_open', { event: data!.slug });
     if (!viewer.open) {
       viewer.showModal();
       document.documentElement.style.overflow = 'hidden';
@@ -872,11 +1023,24 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
       toast('Este clipe já está no carrinho', true);
       return;
     }
-    toggleClip(current.id);
+    const id = current.id;
+    const completedBefore = auto.size;
+    toggleClip(id, true);
     add.classList.remove('pop');
     void add.offsetWidth;
     add.classList.add('pop');
-    toast(`Adicionado · ${plural(picked.size, 'clipe', 'clipes')} no carrinho`, true);
+    // The whole game just went in: its toast says why, and there is no next clip to pick in it.
+    if (auto.size > completedBefore) return;
+    const next = order[order.indexOf(id) + 1];
+    if (!next) {
+      toast(`Adicionado · ${plural(picked.size, 'clipe', 'clipes')} no carrinho`, true);
+      return;
+    }
+    // Adding moves on to the next clip by itself: one tap a clip.
+    toast(`Adicionado · ${plural(picked.size, 'clipe', 'clipes')} · indo para o próximo`, true);
+    setTimeout(() => {
+      if (current?.id === id && viewer?.open) step(1);
+    }, 700);
   });
   $('[data-v-unpick]')?.addEventListener('click', () => {
     if (!current || !picked.has(current.id)) return;
@@ -911,7 +1075,7 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
       return;
     }
     if (target.closest('[data-cart-clear]')) {
-      picked.clear();
+      clearCart();
       render();
       toast('Carrinho limpo');
     }
@@ -920,10 +1084,195 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     }
   });
 
-  // ---- Buying: the server works the price out again and opens the payment (Pix or card) inside the page. -----------
+  // ---- The cart drawer "Seu carrinho": what goes in, one offer, the total, and the payment's button. ---------------
+  const review = $<HTMLDialogElement>('[data-review]');
+  const reviewMessage = $('[data-review-message]', review ?? document);
+  const sayInReview = (text: string | null) => {
+    if (!reviewMessage) return;
+    reviewMessage.textContent = text ?? '';
+    reviewMessage.classList.toggle('hidden', !text);
+  };
+
+  function clearCart() {
+    picked.clear();
+    chosen.clear();
+    auto.clear();
+    keep.clear();
+  }
+
+  /** Each clip brings the files its game is sold with: 2 (original + Modo Foco) or 1. */
+  function filesCount(): number {
+    return [...picked].reduce((n, id) => {
+      const c = clips.get(id);
+      return n + filesOf(c?.formats ?? games.get(c?.game ?? '')?.formats);
+    }, 0);
+  }
+
+  function thumb(ids: string[]): HTMLElement {
+    const box = document.createElement('span');
+    box.className = 'bg-line relative block h-[72px] w-[44px] shrink-0 overflow-hidden rounded-lg';
+    box.setAttribute('data-protect', '');
+    const cover = ids.map((id) => media.get(id)?.cover).find(Boolean);
+    if (cover) {
+      const img = document.createElement('img');
+      img.src = cover;
+      img.alt = '';
+      img.draggable = false;
+      img.className = 'size-full object-cover';
+      box.append(img);
+    }
+    return box;
+  }
+
+  function reviewRow(ids: string[], title: string, sub: string, price: string | null, removeLabel: string, remove: Record<string, string>) {
+    const li = document.createElement('li');
+    li.className = 'border-line flex items-center gap-3 border-b py-2.5 last:border-b-0';
+    const names = document.createElement('span');
+    names.className = 'min-w-0 flex-1';
+    const t = document.createElement('span');
+    t.className = 'block truncate font-extrabold';
+    t.textContent = title;
+    const s = document.createElement('span');
+    s.className = 'text-muted block truncate text-sm';
+    s.textContent = sub;
+    names.append(t, s);
+    li.append(thumb(ids), names);
+    if (price) {
+      const p = document.createElement('span');
+      p.className = 'shrink-0 font-extrabold';
+      p.textContent = price;
+      li.append(p);
+    }
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'text-muted hover:text-paper border-line flex size-11 shrink-0 items-center justify-center rounded-full border';
+    x.setAttribute('aria-label', removeLabel);
+    for (const [k, v] of Object.entries(remove)) x.dataset[k] = v;
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    li.append(x);
+    return li;
+  }
+
+  function paintReview() {
+    if (!review) return;
+    if (picked.size === 0) {
+      review.close();
+      return;
+    }
+    const r = reviewOf(picked, priced, data!.prices, auto, agreed && agreed.cart === cartKey() ? agreed.cents : null);
+    const list = $('[data-review-list]', review)!;
+    list.replaceChildren(
+      ...r.lines.map((line) => {
+        const g = games.get(line.game);
+        if (line.kind === 'game') {
+          return reviewRow(
+            g?.clips ?? [],
+            `Jogo inteiro · ${teamsLabel(g)}`,
+            [plural(line.clips, 'clipe', 'clipes'), g?.round].filter(Boolean).join(' · '),
+            money(line.cents),
+            `Tirar o jogo ${teamsLabel(g)}`,
+            { reviewGame: line.game },
+          );
+        }
+        const c = clips.get(line.clip);
+        return reviewRow(
+          [line.clip],
+          teamsLabel(g),
+          c ? `Clipe ${c.n} de ${c.of}${c.seconds ? ` · ${c.seconds} s` : ''}` : 'Clipe',
+          null,
+          c ? `Tirar o clipe ${c.n} de ${c.of}` : 'Tirar o clipe',
+          { reviewClip: line.clip },
+        );
+      }),
+    );
+
+    // A game the cart completed: say why, and let the buyer go back to their own clips.
+    const swap = $('[data-review-swap]', review)!;
+    const swapped = r.lines.find((l) => l.kind === 'game' && l.auto);
+    swap.hidden = !swapped;
+    if (swapped && swapped.kind === 'game') {
+      const g = games.get(swapped.game);
+      const mine = (g?.clips ?? []).filter((c) => chosen.has(c)).length;
+      swap.replaceChildren();
+      const p = document.createElement('p');
+      const strong = document.createElement('strong');
+      strong.className = 'text-amber';
+      strong.textContent = 'Ficou mais barato. ';
+      p.append(strong, `Seus ${plural(mine, 'clipe', 'clipes')} de ${teamsLabel(g)} custariam o mesmo ou mais que o jogo inteiro, então levamos os ${swapped.clips} clipes por ${money(swapped.cents)}.`);
+      const undo = document.createElement('button');
+      undo.type = 'button';
+      undo.className = 'text-amber mt-1 min-h-11 font-bold underline';
+      undo.dataset.reviewKeep = swapped.game;
+      undo.textContent = 'Prefiro só os meus clipes';
+      swap.append(p, undo);
+    }
+
+    // One offer: completing a game for at most one clip more.
+    const offer = $('[data-review-offer]', review)!;
+    const o = gameOffer(picked, priced, data!.prices, keep);
+    offer.hidden = !o;
+    if (o) {
+      $('[data-review-offer-text]', offer)!.textContent = `Leve o jogo inteiro (${teamsLabel(games.get(o.game))}): mais ${plural(o.clips - (games.get(o.game)?.clips.filter((c) => picked.has(c)).length ?? 0), 'clipe', 'clipes')} por + ${money(o.extraCents)}`;
+      $<HTMLElement>('[data-review-offer-add]', offer)!.dataset.game = o.game;
+    }
+
+    $('[data-review-total]', review)!.textContent = money(r.totalCents);
+    $('[data-review-full]', review)!.textContent = r.savingCents > 0 ? money(r.fullCents) : '';
+    const files = filesCount();
+    $('[data-review-meta]', review)!.textContent = [
+      plural(picked.size, 'clipe', 'clipes'),
+      plural(files, 'arquivo', 'arquivos'),
+      r.savingCents > 0 ? `você economiza ${money(r.savingCents)}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    if (!paying) $('[data-review-pay-label]', review)!.textContent = `Pagar ${money(r.totalCents)}`;
+  }
+
+  function openReview() {
+    if (!review || picked.size === 0) return;
+    sayInReview(null);
+    paintReview();
+    if (!review.open) {
+      review.showModal();
+      track('review_open', { event: data!.slug });
+    }
+  }
+
+  review?.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    if (target === review || target.closest('[data-review-close]')) {
+      review.close();
+      return;
+    }
+    const game = target.closest<HTMLElement>('[data-review-game]');
+    if (game) {
+      toggleGame(game.dataset.reviewGame!);
+      return;
+    }
+    const clip = target.closest<HTMLElement>('[data-review-clip]');
+    if (clip) {
+      toggleClip(clip.dataset.reviewClip!);
+      return;
+    }
+    const kept = target.closest<HTMLElement>('[data-review-keep]');
+    if (kept) {
+      keepClipByClip(kept.dataset.reviewKeep!);
+      return;
+    }
+    const add = target.closest<HTMLElement>('[data-review-offer-add]');
+    if (add?.dataset.game) {
+      toggleGame(add.dataset.game);
+      return;
+    }
+    if (target.closest('[data-review-pay]')) void pay();
+  });
+
+  // ---- Paying: the server works the price out again and opens Stripe's form (Pix or card) inside the page. --------
   const buy = $<HTMLButtonElement>('[data-cart-buy]');
   const message = $('[data-cart-message]');
-  const buyLabel = 'Ir para o carrinho';
+  const payButton = $<HTMLButtonElement>('[data-review-pay]');
+  let paying = false;
   const say = (text: string | null) => {
     if (!message) return;
     message.textContent = text ?? '';
@@ -934,53 +1283,72 @@ ${c.seconds ? `<span class="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 
     eventName: data.name,
     // Paid: the cart was bought, empty it.
     onPaid() {
-      picked.clear();
+      track('order_paid', { event: data.slug });
+      clearCart();
       agreed = null;
       say(null);
       render();
     },
     onChange: () => render(),
   };
-  buy?.addEventListener('click', async () => {
-    buy.disabled = true;
-    $('[data-buy-busy]')?.classList.remove('hidden');
-    $('[data-buy-arrow]')?.classList.add('hidden');
-    $('[data-buy-label]')!.textContent = 'Abrindo…';
+
+  async function pay() {
+    if (paying || picked.size === 0) return;
+    paying = true;
+    if (payButton) payButton.disabled = true;
+    $('[data-review-busy]')?.classList.remove('hidden');
+    $('[data-review-pay-label]')!.textContent = 'Abrindo o pagamento…';
+    sayInReview(null);
     say(null);
+    track('checkout_open', { event: data!.slug });
     const error = await openCheckout({
       ...hooks,
-      eventId: data.eventId,
+      eventId: data!.eventId,
       clips: [...picked],
-      expectedCents: totalOf(quote(picked, data.games, data.prices)),
+      expectedCents: totalOf(quote(picked, data!.games, data!.prices)),
       onPriceChanged(totalCents) {
         agreed = { cart: cartKey(), cents: totalCents };
         render();
       },
       onUnavailable(ids) {
-        for (const id of ids) picked.delete(id);
+        for (const id of ids) {
+          picked.delete(id);
+          chosen.delete(id);
+        }
         render();
       },
     });
-    say(error);
-    // Every clip left the sale: the cart bar slid away with its message, so say it where it shows.
-    if (error && picked.size === 0) toast(error);
-    buy.disabled = false;
-    $('[data-buy-busy]')?.classList.add('hidden');
-    $('[data-buy-arrow]')?.classList.remove('hidden');
-    $('[data-buy-label]')!.textContent = buyLabel;
-  });
+    paying = false;
+    if (payButton) payButton.disabled = false;
+    $('[data-review-busy]')?.classList.add('hidden');
+    if (error) {
+      // Every clip left the sale: the drawer closed with the cart, so say it where it shows.
+      if (picked.size === 0) toast(error);
+      else sayInReview(error);
+    } else {
+      review?.close();
+    }
+    render();
+  }
+
+  buy?.addEventListener('click', openReview);
   // An order kept from an earlier visit: the wait goes on, or its clips are a tap away.
   resumeOrder(data.eventId, hooks);
 
   render();
   void grow();
   // Coming from the events home's athlete search: ?busca=<name> fills the search box.
-  const wanted = new URLSearchParams(location.search).get('busca')?.trim().slice(0, 60);
+  // Else the last search that found clips on this device: whoever comes back lands on their own clips.
+  let remembered: string | null = null;
+  try {
+    remembered = localStorage.getItem(searchKey);
+  } catch {}
+  const wanted = (new URLSearchParams(location.search).get('busca') ?? remembered ?? '').trim().slice(0, 60);
   if (wanted && input) {
     input.value = wanted;
     void search(wanted);
     $('[data-search-form]')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
-    history.replaceState(null, '', location.pathname);
+    if (location.search.includes('busca=')) history.replaceState(null, '', location.pathname);
   }
   const asked0 = new URLSearchParams(location.search).get('clipe');
   if (asked0 && clips.has(asked0)) open(asked0);
