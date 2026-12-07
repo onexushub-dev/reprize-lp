@@ -139,7 +139,7 @@ test('the kept order: code and whether the payment was sent; a plain code from b
 test('resume: pending opens the wait only when the payment was sent', () => {
   const pending: OrderAnswer = { state: 'pending' };
   assert.equal(resumeAction(pending, true), 'panel');
-  assert.equal(resumeAction(pending, false), 'link');
+  assert.equal(resumeAction(pending, false), 'none');
   const paid: OrderAnswer = { state: 'paid', event: { name: 'E', slug: 'e' }, downloadUntil: '2026-12-11T12:00:00Z', email: 'a@b.c', items: [] };
   assert.equal(resumeAction(paid, false), 'paid');
   assert.equal(resumeAction(paid, true), 'paid');
@@ -158,10 +158,12 @@ test('panel views: Stripe\'s form stays during the wait after its "done", and go
 });
 
 test('closing the panel with an open order keeps the cart\'s way back', () => {
-  assert.equal(linkOnClose(true, null), 'pending');
-  assert.equal(linkOnClose(true, 'pending'), 'pending');
-  assert.equal(linkOnClose(true, 'paid'), 'paid');
-  assert.equal(linkOnClose(false, null), null);
+  assert.equal(linkOnClose(true, null, true), 'pending');
+  assert.equal(linkOnClose(true, 'pending', true), 'pending');
+  assert.equal(linkOnClose(true, 'paid', true), 'paid');
+  assert.equal(linkOnClose(false, null, true), null);
+  // Stripe's form closed before paying: no Pix exists, so nothing to check.
+  assert.equal(linkOnClose(true, null, false), null);
 });
 
 test('keepPending never takes a paid order back to pending', () => {

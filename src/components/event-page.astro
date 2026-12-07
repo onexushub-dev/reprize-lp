@@ -522,15 +522,24 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                       <span class="spinner text-amber size-5" aria-hidden="true" data-checkout-spinner></span>
                       <span data-checkout-status></span>
                     </p>
-                    <div class="mt-6" hidden data-checkout-ask>
+                    <div class="mt-6 flex flex-col items-center" hidden data-checkout-ask>
                       <button
                         type="button"
                         class="bg-amber text-ink inline-flex min-h-[52px] items-center justify-center rounded-2xl px-7 text-base font-extrabold transition-[filter] hover:brightness-110"
                         data-checkout-recheck
                       >
-                        Já fiz o pagamento
+                        Já paguei, conferir de novo
                       </button>
-                      <p class="text-muted mx-auto mt-3 max-w-xs text-sm leading-6">O link também chega no recibo do Stripe, no seu e-mail.</p>
+                      <button
+                        type="button"
+                        class="border-line hover:border-amber mt-3 inline-flex min-h-[52px] items-center justify-center rounded-2xl border px-7 text-base font-extrabold transition-colors"
+                        data-checkout-again
+                      >
+                        Gerar um novo Pix
+                      </button>
+                      <p class="text-muted mx-auto mt-3 max-w-xs text-sm leading-6">
+                        Ainda não recebemos o pagamento. Se você já pagou no app do banco, pode levar alguns segundos. Se não pagou, gere um novo Pix: o anterior vence sozinho.
+                      </p>
                     </div>
                   </div>
                   <div class="flex flex-col gap-4" hidden data-checkout-order></div>
