@@ -14,6 +14,7 @@ import type { StripeEmbeddedCheckout } from '@stripe/stripe-js';
 
 import { money } from '../data/pricing.ts';
 import { applyAnswer, isCode, type Buyer, type BuyerOrder, loadBuyer, orderForEvent, saveBuyer } from './buyer-store.ts';
+import { track } from './funnel.ts';
 import { renderOrder, type OrderAnswer } from './order-view.ts';
 
 // ---- Pure ---------------------------------------------------------------------------------------------------------
@@ -33,14 +34,15 @@ const CONFIRMING = 'Confirmando o pagamento…';
 const WAITING_PIX = 'Aguardando o Pix…';
 
 /**
- * A kept order on the page's start. Pending and sent: the waiting panel opens. Pending but never sent (the form was
- * closed, or a Pix was paid in the bank's app after closing it): only the cart's "Acompanhar o pagamento" link.
- * Paid: the "Ver meus clipes" link. Anything else: forget the code.
+ * A kept order on the page's start. Pending and sent (a Pix was generated): the waiting panel opens. Pending but never
+ * sent (Stripe's form was closed before paying, so there is no Pix to wait for): nothing shows, and the code stays
+ * kept, so a later visit still finds the order if it was paid. Paid: the "Ver meus clipes" link. Anything else:
+ * forget the code.
  */
-export type Resume = 'panel' | 'link' | 'paid' | 'forget';
+export type Resume = 'panel' | 'none' | 'paid' | 'forget';
 export function resumeAction(answer: OrderAnswer, submitted: boolean): Resume {
   if (answer.state === 'paid') return 'paid';
-  if (answer.state === 'pending') return submitted ? 'panel' : 'link';
+  if (answer.state === 'pending') return submitted ? 'panel' : 'none';
   return 'forget';
 }
 
@@ -125,12 +127,16 @@ export function viewParts(view: View): { mount: boolean; wait: boolean; order: b
 }
 
 /**
- * The cart's link once the panel closes: an order still open (closed before or after Stripe's "done") keeps its way
- * back, "Acompanhar o pagamento", until the page is reloaded.
+ * The cart's link once the panel closes: an order whose Pix was generated (after Stripe's "done") keeps its way back,
+ * "Conferir meu Pix", until the page is reloaded. A form closed before paying leaves nothing to check: no link, and
+ * the cart pays again with a new form.
  */
-export function linkOnClose(hasOrder: boolean, link: 'paid' | 'pending' | null): 'paid' | 'pending' | null {
-  return hasOrder && link === null ? 'pending' : link;
+export function linkOnClose(hasOrder: boolean, link: 'paid' | 'pending' | null, submitted: boolean): 'paid' | 'pending' | null {
+  return hasOrder && link === null && submitted ? 'pending' : link;
 }
+
+/** How long "Conferir meu Pix" asks before offering "Já paguei" and "Gerar um novo Pix". */
+export const CHECK_LIMIT_MS = 20_000;
 
 // ---- DOM ----------------------------------------------------------------------------------------------------------
 
@@ -141,6 +147,8 @@ export interface CheckoutHooks {
   eventName?: string;
   /** The order is paid: empty the cart. */
   onPaid?(): void;
+  /** "Gerar um novo Pix": the cart's drawer opens again, to pay with a new form. */
+  onPayAgain?(): void;
   /** The "Ver meus clipes" link in the cart area appeared or went away. */
   onChange?(): void;
 }
@@ -162,7 +170,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 /** Bumped to cancel a wait: a tick from an older wait does nothing. */
 let run = 0;
 let hooks: CheckoutHooks = {};
-let active: { eventId: string; code: string } | null = null;
+let active: { eventId: string; code: string; submitted: boolean } | null = null;
 let returnTo: HTMLElement | null = null;
 let linkState: 'paid' | 'pending' | null = null;
 
@@ -221,13 +229,13 @@ async function fetchOrder(code: string): Promise<OrderAnswer | null> {
   }
 }
 
-/** The cart area's way back to the order: "Ver meus clipes" once paid, "Acompanhar o pagamento" while waiting. */
+/** The cart area's way back to the order: "Ver meus clipes" once paid, "Conferir meu Pix" while a Pix waits. */
 function showOrderLink(state: 'paid' | 'pending' | null) {
   const link = $<HTMLButtonElement>('[data-order-link]');
   linkState = state;
   if (!link) return;
   link.hidden = state === null;
-  if (state) $('[data-order-link-label]', link)!.textContent = state === 'paid' ? 'Ver meus clipes' : 'Acompanhar o pagamento';
+  if (state) $('[data-order-link-label]', link)!.textContent = state === 'paid' ? 'Ver meus clipes' : 'Conferir meu Pix';
   hooks.onChange?.();
 }
 
@@ -272,7 +280,7 @@ function landed(p: Panel, step: Exclude<Step, { kind: 'wait' } | { kind: 'ask' }
   show(p, 'order');
   // Only the wait that saw the payment shows "Pagamento confirmado"; a later look is the plain order.
   const justPaid = step.kind === 'paid' && linkState !== 'paid';
-  renderOrder(p.order, step.answer, { eventSlug: hooks.eventSlug, justPaid });
+  renderOrder(p.order, step.answer, { eventSlug: hooks.eventSlug, justPaid, code });
   if (step.kind === 'paid') {
     // The receipt's address, to come back to the downloads from another device.
     p.page.href = `/orders/${code}`;
@@ -329,7 +337,7 @@ function wire(p: Panel) {
     destroyEmbedded();
     // An order still open keeps a way back from the cart.
     if (active) {
-      const link = linkOnClose(true, linkState);
+      const link = linkOnClose(true, linkState, active.submitted);
       if (link !== linkState) showOrderLink(link);
     }
     document.documentElement.style.overflow = '';
@@ -343,11 +351,18 @@ function wire(p: Panel) {
   });
   $('[data-checkout-close]', p.dialog)?.addEventListener('click', () => p.dialog.close());
   $('[data-checkout-recheck]', p.dialog)?.addEventListener('click', () => startWaiting(p, RETRY_LIMIT_MS, 0));
+  // "Gerar um novo Pix": the panel closes and the cart's drawer opens, to pay again with a new form.
+  $('[data-checkout-again]', p.dialog)?.addEventListener('click', () => {
+    p.dialog.close();
+    hooks.onPayAgain?.();
+  });
   $('[data-order-link]')?.addEventListener('click', () => {
     if (!active) return;
     openDialog(p);
-    // A fresh look: the download links are signed for 15 minutes only. A paid order shows no "waiting" line.
-    startWaiting(p, WAIT_LIMIT_MS, 0, linkState === 'paid' ? '' : WAITING_PIX);
+    // A fresh look: the download links are signed for 15 minutes only. A paid order shows at once; a Pix not paid
+    // yet gets a short look, then the two ways on (already paid, or a new Pix), not a spinner that never ends.
+    if (linkState === 'paid') startWaiting(p, WAIT_LIMIT_MS, 0, '');
+    else startWaiting(p, CHECK_LIMIT_MS, 0, WAITING_PIX);
   });
 }
 
@@ -360,7 +375,7 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
   const key = publishableKey();
   // No key yet (or no panel): the purchase is not open, as before the checkout existed.
   if (!p || !key) return SOON;
-  hooks = { eventSlug: a.eventSlug ?? hooks.eventSlug, eventName: a.eventName ?? hooks.eventName, onPaid: a.onPaid, onChange: a.onChange ?? hooks.onChange };
+  hooks = { eventSlug: a.eventSlug ?? hooks.eventSlug, eventName: a.eventName ?? hooks.eventName, onPaid: a.onPaid, onChange: a.onChange ?? hooks.onChange, onPayAgain: a.onPayAgain ?? hooks.onPayAgain };
   wire(p);
 
   let status: number;
@@ -399,6 +414,8 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
         // shows below it; landed() takes the form away once the order is paid (or over), and closing the panel too.
         // Sent: from now on a reload opens the wait again.
         keepCode(a.eventId, opened.code, true);
+        if (active) active.submitted = true;
+        track('checkout_sent', { event: a.eventSlug ?? '' });
         startWaiting(p, WAIT_LIMIT_MS, PIX_HINT_AFTER_MS);
       },
     });
@@ -411,7 +428,7 @@ export async function openCheckout(a: OpenCheckout): Promise<string | null> {
     if (p.dialog.open) p.dialog.close();
     return FAILED;
   }
-  active = { eventId: a.eventId, code: opened.code };
+  active = { eventId: a.eventId, code: opened.code, submitted: false };
   keepCode(a.eventId, opened.code, false);
   showOrderLink(null);
   return null;
@@ -433,11 +450,9 @@ export function resumeOrder(eventId: string, given: CheckoutHooks = {}): void {
     // A checkout opened meanwhile has its own code.
     if (!answer || (active && active.code !== code)) return;
     const action = resumeAction(answer, stored.submitted);
-    if (action === 'forget') {
-      // fetchOrder already stored the answer: the store needs nothing more.
-      return;
-    }
-    active = { eventId, code };
+    // fetchOrder already stored the answer: the store needs nothing more. A form closed before paying shows nothing.
+    if (action === 'forget' || action === 'none') return;
+    active = { eventId, code, submitted: stored.submitted };
     showOrderLink(action === 'paid' ? 'paid' : 'pending');
     if (action === 'panel') {
       openDialog(p);

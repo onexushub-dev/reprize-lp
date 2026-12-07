@@ -68,3 +68,62 @@ export function quote(picked: Iterable<string>, games: PricedGame[], prices: Pri
 export function money(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
+
+/** A game's price, the game's own or the championship's; null when the game is not sold whole. */
+export function gamePriceOf(game: PricedGame, prices: Prices): number | null {
+  return game.gameCents ?? prices.gameCents ?? null;
+}
+
+/**
+ * The cart with each game completed whenever the whole game costs the same or less than what the cart already pays
+ * (4 clips at R$ 4,99 are R$ 19,96; the whole game is R$ 19,90). `keep`: games the buyer chose to keep clip by clip.
+ * `completed`: the games that were completed, in the games' order.
+ */
+export function completeGames(
+  picked: Iterable<string>,
+  games: PricedGame[],
+  prices: Prices,
+  keep: ReadonlySet<string> = new Set(),
+): { picked: Set<string>; completed: string[] } {
+  const cart = new Set(picked);
+  const completed: string[] = [];
+  for (const g of games) {
+    if (keep.has(g.id) || gamePriceOf(g, prices) === null || g.clips.length === 0) continue;
+    const have = g.clips.filter((c) => cart.has(c)).length;
+    if (have === 0 || have === g.clips.length) continue;
+    const now = quote(cart, games, prices).totalCents;
+    const whole = new Set([...cart, ...g.clips]);
+    if (quote(whole, games, prices).totalCents <= now) {
+      for (const c of g.clips) cart.add(c);
+      completed.push(g.id);
+    }
+  }
+  return { picked: cart, completed };
+}
+
+export type GameOffer = { game: string; extraCents: number; clips: number };
+
+/**
+ * The game the cart is closest to completing, when the rest of it costs at most one clip more: "Por mais R$ 4,93,
+ * leve os 13 clipes". Null when no game is that close.
+ */
+export function gameOffer(
+  picked: Iterable<string>,
+  games: PricedGame[],
+  prices: Prices,
+  keep: ReadonlySet<string> = new Set(),
+): GameOffer | null {
+  const cart = new Set(picked);
+  const now = quote(cart, games, prices).totalCents;
+  let best: GameOffer | null = null;
+  for (const g of games) {
+    if (keep.has(g.id) || gamePriceOf(g, prices) === null) continue;
+    const have = g.clips.filter((c) => cart.has(c)).length;
+    if (have === 0 || have === g.clips.length) continue;
+    const extra = quote(new Set([...cart, ...g.clips]), games, prices).totalCents - now;
+    if (extra > 0 && extra <= prices.clipCents && (!best || extra < best.extraCents)) {
+      best = { game: g.id, extraCents: extra, clips: g.clips.length };
+    }
+  }
+  return best;
+}

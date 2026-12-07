@@ -1,7 +1,8 @@
 // The order's downloads and state messages, shared by the order page (/orders/<code>) and the event panel.
 // Everything from the answer (event names, labels, URLs) comes from the database: the DOM is built with
 // textContent and attributes, never with innerHTML.
-import { ORDER_COPY, cardSubtitle, fileActions, type FileAction } from './order-model.ts';
+import { ORDER_COPY, cardSubtitle, fileActions, orderLink, saveAllTargets, videoFileName, whatsappHref, type FileAction } from './order-model.ts';
+import { track } from './funnel.ts';
 
 // Copy of the backend's OrderAnswer (supabase/functions/order/view.ts).
 export type OrderFile = { label: string; original: string | null; focus: string | null; removed: boolean; cover: string | null };
@@ -23,6 +24,8 @@ export interface OrderContext {
   justPaid?: boolean;
   /** Shown inside Meus clipes: leave out the help line that points to Meus clipes. */
   hideMyClipsHint?: boolean;
+  /** The order's code, when the caller has it: the paid view offers to keep its link (WhatsApp, copy). */
+  code?: string;
 }
 
 /** dd/mm/aaaa às hh:mm in São Paulo time. */
@@ -101,7 +104,137 @@ function icon(name: keyof typeof ICONS, className: string, strokeWidth = '2'): S
   return svg;
 }
 
-function downloadLink(action: FileAction): HTMLAnchorElement {
+/**
+ * Phones that can hand a video to the share sheet, where "Salvar vídeo" (iPhone) or "Salvar na galeria" (Android)
+ * puts it in the photos, instead of Downloads or Files.
+ */
+function canSaveVideo(): boolean {
+  try {
+    if (typeof navigator.canShare !== 'function' || !matchMedia('(pointer: coarse)').matches) return false;
+    return navigator.canShare({ files: [new File([''], 'clipe.mp4', { type: 'video/mp4' })] });
+  } catch {
+    return false;
+  }
+}
+
+const videos = new Map<string, Promise<File>>();
+function videoFile(href: string, name: string): Promise<File> {
+  let job = videos.get(href);
+  if (!job) {
+    job = fetch(href)
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.blob();
+      })
+      .then((b) => new File([b], name, { type: b.type || 'video/mp4' }));
+    job.catch(() => videos.delete(href));
+    videos.set(href, job);
+  }
+  return job;
+}
+
+/**
+ * Saves the video through the share sheet. The file is fetched first; when that takes long, the browser may refuse
+ * the sheet (it wants a fresh tap), so the button asks for one more tap with the file ready. Anything else (no
+ * connection, the bucket refusing the page's fetch) falls back to the plain download.
+ */
+async function saveToPhone(link: HTMLAnchorElement, action: FileAction, name: string) {
+  const title = link.querySelector<HTMLElement>('[data-save-title]');
+  const original = action.title;
+  if (link.dataset.busy) return;
+  link.dataset.busy = '1';
+  if (title) title.textContent = ORDER_COPY.saving;
+  try {
+    const file = await videoFile(action.href, name);
+    try {
+      await navigator.share({ files: [file] });
+      track('clip_saved');
+      if (title) title.textContent = original;
+    } catch (e) {
+      const why = (e as Error).name;
+      if (why === 'AbortError') {
+        if (title) title.textContent = original;
+      } else if (why === 'NotAllowedError') {
+        if (title) title.textContent = ORDER_COPY.saveAgain;
+      } else {
+        throw e;
+      }
+    }
+  } catch {
+    if (title) title.textContent = original;
+    location.href = action.href;
+  } finally {
+    delete link.dataset.busy;
+  }
+}
+
+/**
+ * "Salvar os 6 vídeos no celular": every clip's vertical file (else its original) in one share sheet. As with one
+ * file, a slow fetch can make the browser want a fresh tap; anything else says to save them one by one.
+ */
+function saveAllButton(targets: { href: string; name: string }[]): HTMLElement {
+  const box = el('div', 'mt-5 flex flex-col gap-2');
+  const button = el('button', 'bg-amber text-ink flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-extrabold transition-[filter] hover:brightness-110 disabled:opacity-70');
+  button.type = 'button';
+  const label = el('span', '', ORDER_COPY.saveAll(targets.length));
+  button.append(icon('download', 'size-5 shrink-0', '2.4'), label);
+  const note = el('p', 'text-muted hidden text-center text-sm');
+  button.addEventListener('click', async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    note.classList.add('hidden');
+    label.textContent = ORDER_COPY.saving;
+    try {
+      const files = await Promise.all(targets.map((t) => videoFile(t.href, t.name)));
+      try {
+        await navigator.share({ files });
+        track('clip_saved', { count: files.length });
+        label.textContent = ORDER_COPY.saveAll(targets.length);
+      } catch (e) {
+        const why = (e as Error).name;
+        if (why === 'AbortError') label.textContent = ORDER_COPY.saveAll(targets.length);
+        else if (why === 'NotAllowedError') label.textContent = ORDER_COPY.saveAllAgain;
+        else throw e;
+      }
+    } catch {
+      label.textContent = ORDER_COPY.saveAll(targets.length);
+      note.textContent = ORDER_COPY.saveAllFailed;
+      note.classList.remove('hidden');
+    } finally {
+      button.disabled = false;
+    }
+  });
+  box.append(button, note);
+  return box;
+}
+
+/** "Guarde o acesso": the order's link to WhatsApp (the buyer sends it to themselves) or to the clipboard. */
+function keepBox(code: string): HTMLElement {
+  const link = orderLink(location.origin, code);
+  const box = el('div', 'border-amber/40 bg-amber/10 mt-5 rounded-2xl border p-4');
+  box.append(el('p', 'font-extrabold', ORDER_COPY.keepTitle), el('p', 'text-muted mt-1 text-sm leading-6', ORDER_COPY.keepBody));
+  const row = el('div', 'mt-3 grid gap-2 sm:grid-cols-2');
+  const wa = el('a', 'bg-paper text-ink flex min-h-12 items-center justify-center rounded-xl px-4 text-sm font-extrabold', ORDER_COPY.keepWhatsApp);
+  wa.href = whatsappHref(link);
+  wa.target = '_blank';
+  wa.rel = 'noopener noreferrer';
+  const copy = el('button', 'border-line hover:border-amber flex min-h-12 items-center justify-center rounded-xl border px-4 text-sm font-extrabold', ORDER_COPY.keepCopy);
+  copy.type = 'button';
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      copy.textContent = ORDER_COPY.keepCopied;
+      setTimeout(() => (copy.textContent = ORDER_COPY.keepCopy), 2500);
+    } catch {
+      // No clipboard (an old browser): the WhatsApp button still works.
+    }
+  });
+  row.append(wa, copy);
+  box.append(row);
+  return box;
+}
+
+function downloadLink(action: FileAction, save = false, name = 'clipe.mp4'): HTMLAnchorElement {
   const focus = action.kind === 'focus';
   const link = el(
     'a',
@@ -113,8 +246,16 @@ function downloadLink(action: FileAction): HTMLAnchorElement {
   link.setAttribute('download', '');
   link.rel = 'noopener noreferrer';
   const text = el('span', 'flex flex-col text-left leading-tight');
-  text.append(el('span', 'text-[15px] font-extrabold', action.title), el('span', `${focus ? 'text-ink/75' : 'text-muted'} text-sm font-semibold`, action.caption));
+  const titleText = el('span', 'text-[15px] font-extrabold', action.title);
+  titleText.dataset.saveTitle = '';
+  text.append(titleText, el('span', `${focus ? 'text-ink/75' : 'text-muted'} text-sm font-semibold`, action.caption));
   link.append(icon('download', 'size-5 shrink-0', '2.2'), text);
+  if (save) {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      void saveToPhone(link, action, name);
+    });
+  }
   return link;
 }
 
@@ -138,10 +279,11 @@ function fileCard(itemLabel: string, file: OrderFile): HTMLElement {
   top.append(thumb, names);
   card.append(top);
 
-  const actions = fileActions(file);
+  const save = canSaveVideo();
+  const actions = fileActions(file, save);
   const bottom = el('div', 'flex flex-col gap-2 px-4 pb-4');
   if (actions === 'unavailable') bottom.append(el('p', 'text-muted text-sm font-semibold', ORDER_COPY.unavailable));
-  else bottom.append(...actions.map(downloadLink));
+  else bottom.append(...actions.map((a) => downloadLink(a, save, videoFileName(file.label, a.kind))));
   card.append(bottom);
   return card;
 }
@@ -160,7 +302,7 @@ function helpList(downloadUntil: string, hideMyClipsHint: boolean): HTMLUListEle
   myClips.href = '/my-clips';
   // On the order page the address holds the code: it never goes out as a referrer.
   myClips.rel = 'noreferrer';
-  list.append(helpItem('phone', ORDER_COPY.helpPhone), helpItem('clock', ORDER_COPY.helpDeadline(formatDeadline(downloadUntil))));
+  list.append(helpItem('phone', canSaveVideo() ? ORDER_COPY.helpPhoneSave : ORDER_COPY.helpPhone), helpItem('clock', ORDER_COPY.helpDeadline(formatDeadline(downloadUntil))));
   if (!hideMyClipsHint) list.append(helpItem('folder', ORDER_COPY.helpFindBefore, myClips, ORDER_COPY.helpFindAfter));
   return list;
 }
@@ -199,6 +341,10 @@ export function renderOrder(root: HTMLElement, answer: OrderAnswer, context: Ord
     case 'paid': {
       const header = paidHeader(Boolean(context.justPaid));
       nodes.push(header.head);
+      // On a phone that saves to the gallery, all the clips in one tap first; then the way back to them.
+      const targets = saveAllTargets(answer.items);
+      if (canSaveVideo() && targets.length > 1) nodes.push(saveAllButton(targets));
+      if (context.code) nodes.push(keepBox(context.code));
       const cards = el('div', 'mt-5 flex flex-col gap-4');
       for (const item of answer.items) for (const file of item.files) cards.append(fileCard(item.label, file));
       nodes.push(cards, helpList(answer.downloadUntil, Boolean(context.hideMyClipsHint)));
