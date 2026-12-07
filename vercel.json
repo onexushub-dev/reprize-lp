@@ -42,8 +42,8 @@
   "redirects": [
     {
       "source": "/baixar",
-      "destination": "/download",
-      "permanent": true
+      "destination": "/links",
+      "permanent": false
     },
     {
       "source": "/en/baixar",

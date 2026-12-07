@@ -13,7 +13,7 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 
-// This page is the target of the QR code on printed material (see src/data/stores.ts for the links). It offers two
+// The download page (see src/data/stores.ts for the links; the printed QR code, /baixar, now goes to /links). It offers two
 // ways on: get the app from the phone's store, or look for one's videos on the site, on the events page.
 const appStoreUrl = APP_STORE_URL;
 const playStoreUrl = PLAY_STORE_URL;
