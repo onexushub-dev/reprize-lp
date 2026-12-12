@@ -101,6 +101,17 @@ const ogLocale = { 'pt-BR': 'pt_BR', en: 'en_US' }[locale];
       <slot />
     </main>
     {!bare && <Footer locale={locale} />}
-    {!noAnalytics && <Analytics />}
+    {
+      !noAnalytics && (
+        <>
+          {/* Before <Analytics />, which reads it when it starts: a shared link's code never reaches analytics (/v/<code>). */}
+          <script>
+            import { redactAnalyticsEvent } from '../scripts/analytics-redact';
+            window.webAnalyticsBeforeSend = redactAnalyticsEvent;
+          </script>
+          <Analytics />
+        </>
+      )
+    }
   </body>
 </html>
