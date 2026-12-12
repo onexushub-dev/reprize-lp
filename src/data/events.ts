@@ -10,6 +10,7 @@
  * - GALLERY_MEDIA_BASE: where the public bucket (covers and watermarked previews) is served, such as
  *   https://media.reprizeapp.com. Required for pictures to show.
  */
+import { loadAppLinks, withAppLinks } from './app-links.ts';
 import type { Prices, PricedGame, Tier } from './pricing';
 
 const DEVELOPMENT = {
@@ -89,6 +90,8 @@ export type GalleryGame = {
   joined_to?: string | null;
   /** Which files of its clips the site offers: both, only the original, or only the Modo Foco one. Set in the Studio. */
   formats?: 'both' | 'original' | 'focus';
+  /** Code of the recording's link into the app (/v/<code>); only for a recording with a live link. */
+  app_code?: string;
 };
 /** A clip in the event's index: enough to order, count and price it (light: every clip of the event is listed). */
 export type GalleryClip = {
@@ -181,7 +184,9 @@ export async function loadGallery(slug: string): Promise<LoadResult> {
         .catch(() => get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=${clipCols},taken_at&order=position`))
         .catch(() => get<GalleryClip[]>(`event_clips?event_id=eq.${event.id}&select=${clipCols}&order=position`)),
     ]);
-    const shown = foldCameras(games, clips).filter((g) => g.clips.length > 0);
+    const links = await loadAppLinks(event.id, backend());
+    // A recording with an app link stays listed without clips; the clip-based paths below read only rows with clips.
+    const shown = withAppLinks(foldCameras(games, clips), links).filter((g) => g.clips.length > 0 || g.app_code);
     const first = shown.flatMap((g) => g.clips.map((c) => c.id)).slice(0, CLIP_PAGE);
     const media = (await clipMedia(event.id, first)) ?? [];
     const selling =
