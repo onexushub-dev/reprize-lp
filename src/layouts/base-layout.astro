@@ -27,9 +27,11 @@ interface Props {
   noAnalytics?: boolean;
   /** A page that stands alone (the link in bio, /links): no site header or footer. */
   bare?: boolean;
+  /** Apple's Smart App Banner: the page's own URL, handed to the app once installed (the link page, /v/<code>). */
+  appArgument?: string;
 }
 
-const { locale, title, description, slug = '', noindex = false, jsonLd = [], preloadImage, oneLocale = false, noAnalytics = false, bare = false } = Astro.props;
+const { locale, title, description, slug = '', noindex = false, jsonLd = [], preloadImage, oneLocale = false, noAnalytics = false, bare = false, appArgument } = Astro.props;
 const t = useTranslations(locale);
 
 const canonical = getAbsoluteLocaleUrl(locale, slug);
@@ -57,6 +59,7 @@ const ogLocale = { 'pt-BR': 'pt_BR', en: 'en_US' }[locale];
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#0A0A0A" />
     <meta name="theme-color" content="#0A0A0A" />
+    {appArgument && <meta name="apple-itunes-app" content={`app-id=6833159162, app-argument=${appArgument}`} />}
     <script is:inline>
       // Set the saved theme before the first paint, so a light page never flashes dark.
       try {
