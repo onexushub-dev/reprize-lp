@@ -13,7 +13,7 @@ import { openCheckout, resumeOrder } from './event-checkout';
 type Clip = { id: string; game: string; n: number; of: number; seconds: number | null; formats?: 'both' | 'original' | 'focus' | null };
 type Media = { id: string; cover: string | null; preview: string | null; previewOriginal: string | null };
 /** formats: which files of the game's clips are offered (both, only the original, only the Modo Foco one), chosen in the Studio. */
-type Game = PricedGame & { name: string; round: string | null; court: string | null; teams: string[]; formats?: 'both' | 'original' | 'focus' };
+type Game = PricedGame & { app?: string | null; name: string; round: string | null; court: string | null; teams: string[]; formats?: 'both' | 'original' | 'focus' };
 type Mode = 'focus' | 'original';
 type Data = {
   eventId: string;
@@ -295,7 +295,7 @@ export function startEventPage() {
 ${side(teams[1], 1)}</h2>`
         : `<div class="board-solo">${g.round && !roundInName ? `<span class="board-label">${esc(g.round)}</span>` : ''}<h2 class="board-title">${esc(g.name)}</h2>
 ${teams.length ? `<p class="board-teams">${esc(teams.join(' x '))}</p>` : ''}<span class="board-meta">${esc(meta)}</span></div>`
-    }</div><ul class="clip-grid mt-4" data-game-list></ul>`;
+    }${g.app ? `<a href="${esc(g.app)}" class="board-buy bg-amber text-ink rounded-full px-5 py-2.5 text-center text-sm font-extrabold">Ver no app</a>` : ''}</div><ul class="clip-grid mt-4" data-game-list></ul>`;
     grid!.append(article);
     return article;
   }

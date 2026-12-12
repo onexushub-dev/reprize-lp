@@ -32,3 +32,12 @@ export function appLinkHref(code: string, pageHost: string): string {
   const host = /^www\./i.test(pageHost) ? 'reprizeapp.com' : 'www.reprizeapp.com';
   return `https://${host}/v/${encodeURIComponent(code)}`;
 }
+
+/** The recordings that have clips to sell: a recording kept only for its app link is not a game for sale. */
+export function withClips<G extends GalleryGame & { clips: unknown[] }>(games: G[]): G[] {
+  return games.filter((g) => g.clips.length > 0);
+}
+
+export function clipTotal(games: { clips: unknown[] }[]): number {
+  return games.reduce((n, g) => n + g.clips.length, 0);
+}

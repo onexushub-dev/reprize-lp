@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { appLinkHref, loadAppLinks, withAppLinks } from './app-links.ts';
+import { appLinkHref, clipTotal, loadAppLinks, withAppLinks, withClips } from './app-links.ts';
 import type { GalleryGame } from './events.ts';
 
 const game = (id: string): GalleryGame => ({ id, slug: id, name: id, round: null, court: null, teams: [], price_game_cents: null, position: 0 });
@@ -41,4 +41,15 @@ test('loadAppLinks: a call that hangs is aborted and gives an empty map', async 
     new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
   const map = await loadAppLinks('e1', { ...cfg, fetch: hangs, timeoutMs: 50 });
   assert.equal(map.size, 0);
+});
+
+test('withClips and clipTotal ignore link-only recordings', () => {
+  const rows = [
+    { ...game('a'), clips: [{}, {}] },
+    { ...game('b'), app_code: 'CODE', clips: [] },
+    { ...game('c'), clips: [{}] },
+  ];
+  assert.deepEqual(withClips(rows).map((g) => g.id), ['a', 'c']);
+  assert.equal(clipTotal(rows), 3);
+  assert.equal(clipTotal([]), 0);
 });
