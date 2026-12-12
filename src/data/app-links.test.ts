@@ -35,3 +35,10 @@ test('loadAppLinks: rows become a map, posting the event', async () => {
   assert.equal(seen?.url, 'https://db.test/rest/v1/rpc/event_app_links');
   assert.equal(seen?.body, JSON.stringify({ p_event: 'e1' }));
 });
+
+test('loadAppLinks: a call that hangs is aborted and gives an empty map', async () => {
+  const hangs = (_url: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
+  const map = await loadAppLinks('e1', { ...cfg, fetch: hangs, timeoutMs: 50 });
+  assert.equal(map.size, 0);
+});

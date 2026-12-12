@@ -1,7 +1,7 @@
 /** Which recordings of an event have a link into the app (database function event_app_links). Never breaks a page. */
 import type { GalleryGame } from './events.ts';
 
-type Options = { rest: string; key: string; fetch?: typeof fetch };
+type Options = { rest: string; key: string; fetch?: typeof fetch; timeoutMs?: number };
 
 /** game id -> code. Any failure (network, function not deployed yet) gives an empty map. Codes are never logged. */
 export async function loadAppLinks(eventId: string, options: Options): Promise<Map<string, string>> {
@@ -11,6 +11,7 @@ export async function loadAppLinks(eventId: string, options: Options): Promise<M
       method: 'POST',
       headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_event: eventId }),
+      signal: AbortSignal.timeout(options.timeoutMs ?? 4000),
     });
     if (!response.ok) return new Map();
     const rows = (await response.json()) as { game_id?: string; code?: string | null }[];
