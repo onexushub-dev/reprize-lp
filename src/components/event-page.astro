@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/base-layout.astro';
 import SportCover from './sport-cover.astro';
 import { CLIP_PAGE, mediaUrl, organizerLinks, pricesOf, sportLabel, type LoadResult } from '../data/events';
 import { money } from '../data/pricing';
+import { appLinkHref, clipTotal, withClips } from '../data/app-links';
 
 // An event's page, reprizeapp.com/eventos/<slug> (design: "Site de eventos Reprize", version A): the games the Reprize
 // team published, their clips in a grid (8 a row on wide screens) that grows as the visitor scrolls, a search by
@@ -35,20 +36,27 @@ const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Pa
 const upcoming = !!event?.starts_on && event.starts_on > today;
 const live = !!event?.starts_on && event.starts_on <= today && (event.ends_on ?? event.starts_on) >= today;
 const priced = gallery ? pricesOf(gallery) : null;
-const clipCount = gallery ? gallery.games.reduce((n, g) => n + g.clips.length, 0) : 0;
+// Recordings with an app link but no clips yet are listed with only their "Ver no app" button: they are not games for
+// sale, so they stay out of the counts, the cart data, the round chips and the clip grid.
+const forSale = withClips(gallery?.games ?? []);
+const linkOnly = (gallery?.games ?? []).filter((g) => g.clips.length === 0 && g.app_code);
+const clipCount = clipTotal(gallery?.games ?? []);
+const appHref = (code: string) => appLinkHref(code, Astro.url.host);
+const hasAppLinks = (gallery?.games ?? []).some((g) => g.app_code);
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 const firstCover = gallery?.media[0]?.cover ?? null;
 // No cover photo: the sport's court is drawn instead (SportCover); link previews then use the first clip's picture.
 const heroCover = mediaUrl(event?.cover_key);
 const ogCover = heroCover ?? firstCover ?? undefined;
 const showGallery = !!gallery && gallery.games.length > 0;
+const showClips = forSale.length > 0;
 const soon = upcoming && !showGallery;
-const rounds = gallery ? ([...new Set(gallery.games.map((g) => g.round).filter(Boolean))] as string[]) : [];
+const rounds = gallery ? ([...new Set(forSale.map((g) => g.round).filter(Boolean))] as string[]) : [];
 
 const kind = event ? sportLabel[event.sport] : '';
 // What a clip of this event brings, from how its games are sold (Studio: both files, only the original or only the
 // Modo Foco one). Games sold in different ways: "conforme o jogo".
-const offers = new Set((gallery?.games ?? []).flatMap((g) => g.clips.map((c) => c.formats ?? g.formats ?? 'both')));
+const offers = new Set(forSale.flatMap((g) => g.clips.map((c) => c.formats ?? g.formats ?? 'both')));
 const offer = offers.size === 1 ? [...offers][0] : 'mixed';
 const offerShort =
   offer === 'original' ? 'Arquivo original' : offer === 'focus' ? 'Modo Foco: Bola' : offer === 'mixed' ? 'Original e/ou Modo Foco, conforme o jogo' : 'Original + Modo Foco: Bola';
@@ -90,8 +98,9 @@ const data =
         selling: gallery.selling,
         prices: priced.prices,
         page: CLIP_PAGE,
-        games: gallery.games.map((g) => ({
+        games: forSale.map((g) => ({
           id: g.id,
+          app: g.app_code ? appHref(g.app_code) : null,
           name: g.name,
           round: g.round,
           court: g.court,
@@ -100,7 +109,7 @@ const data =
           gameCents: g.price_game_cents,
           formats: g.formats ?? 'both',
         })),
-        clips: gallery.games.flatMap((g) =>
+        clips: forSale.flatMap((g) =>
           g.clips.map((c, i) => ({
             id: c.id,
             game: g.id,
@@ -169,7 +178,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                 <p class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-white/85 sm:text-base">
                   {when && <span>{when}</span>}
                   {venue && <span>{venue}</span>}
-                  {showGallery && <span>{plural(clipCount, 'clipe', 'clipes')} em {plural(gallery.games.length, 'jogo', 'jogos')}</span>}
+                  {showClips && <span>{plural(clipCount, 'clipe', 'clipes')} em {plural(forSale.length, 'jogo', 'jogos')}</span>}
                 </p>
                 {hasOrganizer && (
                   <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-white/15 pt-4">
@@ -277,7 +286,16 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
             </section>
             )}
 
-            {showGallery && (
+            {showGallery && hasAppLinks && (
+              <section class="mx-auto mt-8 max-w-7xl px-4 sm:px-6" aria-labelledby="app-band-title">
+                <div class="border-amber/40 bg-amber/10 rounded-3xl border p-5 sm:p-7">
+                  <h2 id="app-band-title" class="text-2xl font-extrabold sm:text-3xl">Todas as gravações também estão no app</h2>
+                  <p class="text-paper/85 mt-1 text-base">Assista de graça e escolha uma para salvar sem pagar.</p>
+                </div>
+              </section>
+            )}
+
+            {showClips && (
               <section class="mx-auto mt-8 max-w-7xl px-4 sm:px-6">
                 <div class="border-line bg-surface rounded-3xl border p-5 sm:p-7">
                   <h2 class="text-3xl font-extrabold sm:text-4xl">Ache seus clipes</h2>
@@ -300,7 +318,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                   </form>
                   <div class="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-1 text-sm">
                     <p class="text-muted min-h-5" data-search-note aria-live="polite">
-                      {plural(clipCount, 'clipe', 'clipes')} em {plural(gallery.games.length, 'jogo', 'jogos')}
+                      {plural(clipCount, 'clipe', 'clipes')} em {plural(forSale.length, 'jogo', 'jogos')}
                     </p>
                     <p class="text-muted sm:text-right">Pelo seu nome, pelo seu time ou pelo @ do Instagram.</p>
                   </div>
@@ -308,7 +326,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
               </section>
             )}
 
-            {showGallery && showDeals && (
+            {showClips && showDeals && (
               <section class="mx-auto mt-6 max-w-7xl px-4 sm:px-6" aria-labelledby="deals-title">
                 <h2 id="deals-title" class="text-muted text-xs font-extrabold tracking-[0.2em] uppercase">Descontos deste evento</h2>
                 <ul class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
@@ -343,7 +361,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
               </section>
             )}
 
-            {rounds.length > 1 && (
+            {showClips && rounds.length > 1 && (
               <div class="mx-auto mt-5 flex max-w-7xl gap-2 overflow-x-auto px-4 pb-1 sm:px-6" role="group" aria-label="Filtrar por fase" data-rounds>
                 <button type="button" class="round-chip" aria-pressed="true" data-round="">Todos</button>
                 {rounds.map((r) => (
@@ -359,6 +377,7 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                 </p>
               ) : (
                 <>
+                  {showClips && <>
                   <div data-grid aria-live="polite">
                     <ul class="clip-grid" aria-hidden="true" data-grid-first>
                       {Array.from({ length: 16 }, () => <li class="skeleton aspect-[9/16] rounded-xl" />)}
@@ -373,6 +392,25 @@ const pill = 'border-line inline-flex items-center gap-2 rounded-full border px-
                     <p class="text-paper/85 font-bold">Não deu para carregar mais clipes.</p>
                     <button type="button" class="text-amber mt-2 font-extrabold hover:underline" data-grid-retry>Tentar de novo</button>
                   </div>
+                  </>}
+                  {linkOnly.length > 0 && (
+                    <ul class:list={['flex flex-col gap-4', showClips && 'mt-10']} data-app-only>
+                      {linkOnly.map((g) => (
+                        <li>
+                          <div class="board">
+                            <div class="board-solo">
+                              {g.round && <span class="board-label">{g.round}</span>}
+                              <h2 class="board-title">{g.name}</h2>
+                              {(g.teams ?? []).length > 0 && <p class="board-teams">{g.teams.join(' x ')}</p>}
+                              <span class="board-meta">{[g.court].filter(Boolean).join(' · ')}</span>
+                              <p class="text-muted mt-1 text-sm">Os clipes à venda aparecem aqui em breve.</p>
+                            </div>
+                            <a href={appHref(g.app_code!)} class="board-buy bg-amber text-ink rounded-full px-5 py-2.5 text-center text-sm font-extrabold">Ver no app</a>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </>
               )}
               <div class="hidden py-16 text-center" data-nothing>

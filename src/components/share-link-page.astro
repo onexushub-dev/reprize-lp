@@ -4,7 +4,8 @@ import BaseLayout from '../layouts/base-layout.astro';
 import BrandLogo from './brand-logo.astro';
 import StoreButton from './store-button.astro';
 import { REPORT_CATEGORIES, type Share } from '../data/share';
-import { APP_STORE_URL, PLAY_STORE_URL } from '../data/stores';
+import { appLinkHref } from '../data/app-links';
+import { APP_STORE_URL, PLAY_STORE_URL, playStoreUrlFor } from '../data/stores';
 import { SUPPORT_EMAIL, useTranslations, type Locale } from '../i18n/ui';
 
 // The page of a shared recording or clip, reprizeapp.com/v/<code> (app repo:
@@ -26,7 +27,9 @@ const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
 
 const appStoreUrl = APP_STORE_URL;
-const playStoreUrl = PLAY_STORE_URL || undefined;
+const playStoreUrl = PLAY_STORE_URL ? playStoreUrlFor(code) : undefined;
+// Apple's Smart App Banner hands this URL to the app once it is installed.
+const appArgument = `https://reprizeapp.com/v/${encodeURIComponent(code)}`;
 
 const ua = Astro.request.headers.get('user-agent') ?? '';
 const ios = /iPhone|iPad|iPod/.test(ua);
@@ -36,8 +39,7 @@ const opened = Astro.url.searchParams.get('open') === '1';
 // A link to the page's own domain never opens the app (iOS only hands over links tapped from another domain), so the
 // button points to the other host; the app claims /v/* on both (Universal Links on iOS, App Links on Android).
 const phone = ios || android;
-const otherHost = Astro.url.host === 'www.reprizeapp.com' ? 'reprizeapp.com' : 'www.reprizeapp.com';
-const openHref = `https://${otherHost}/v/${encodeURIComponent(code)}?open=1`;
+const openHref = appLinkHref(code, Astro.url.host);
 // Back from the report form (src/pages/api/report.ts): ok, too_many or error.
 const reported = Astro.url.searchParams.get('reported');
 const reportLabels = {
@@ -89,6 +91,7 @@ const button = 'bg-amber text-ink inline-flex min-h-[56px] items-center justify-
   slug={`v/${code}`}
   noindex
   ogImage={active && active.cover ? active.cover.image : undefined}
+  appArgument={active ? appArgument : undefined}
 >
   {
     active && opened && ios ? (
@@ -153,22 +156,25 @@ const button = 'bg-amber text-ink inline-flex min-h-[56px] items-center justify-
                   )}
                 </div>
               </div>
-            ) : phone ? (
-              <div class="mt-7 flex flex-col items-center">
-                <a href={openHref} class={button}>
-                  {t('share.open')}
-                </a>
-                <p class="text-muted mx-auto mt-4 max-w-sm text-sm leading-6">
-                  {recordings ? t('share.groupOpenHint') : t('share.openHint')}
-                </p>
-              </div>
             ) : (
               <div class="mt-7 flex flex-col items-center">
-                <p class={body}>{t('share.desktopHint')}</p>
+                <h2 class="text-2xl font-extrabold">{t('share.watchTitle')}</h2>
+                <p class={body}>{t('share.watchClips')}</p>
+                <p class="text-paper/80 mt-2 text-base font-semibold">
+                  {t('share.watchFree')} · {t('share.watchChoose')}
+                </p>
                 <div class="mt-6 flex flex-wrap justify-center gap-3">
-                  <StoreButton icon="apple" store={t('store.appStore')} href={appStoreUrl} soonLabel={t('store.soon')} availableLabel={t('store.availableOn')} />
-                  <StoreButton icon="play" store={t('store.googlePlay')} href={playStoreUrl} soonLabel={t('store.soon')} availableLabel={t('store.availableOn')} />
+                  {!android ? (
+                    <StoreButton icon="apple" store={t('store.appStore')} href={appStoreUrl} soonLabel={t('store.soon')} availableLabel={t('store.availableOn')} />
+                  ) : null}
+                  {!ios ? (
+                    <StoreButton icon="play" store={t('store.googlePlay')} href={playStoreUrl} soonLabel={t('store.soon')} availableLabel={t('store.availableOn')} />
+                  ) : null}
                 </div>
+                <p class="text-muted mx-auto mt-4 max-w-sm text-sm leading-6">{t('share.afterInstall')}</p>
+                <a href={openHref} class="text-amber mt-5 text-base font-bold underline-offset-4 hover:underline">
+                  {t('share.haveApp')}
+                </a>
               </div>
             )}
             <details class="mt-10 w-full max-w-sm text-left" open={reportError !== null}>
